@@ -1,0 +1,60 @@
+CREATE TABLE IF NOT EXISTS employees (
+ id BIGSERIAL PRIMARY KEY, code VARCHAR(50) UNIQUE NOT NULL, name VARCHAR(160) NOT NULL,
+ location VARCHAR(160) NOT NULL DEFAULT '', designation VARCHAR(160) NOT NULL DEFAULT '',
+ active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS users (
+ id BIGSERIAL PRIMARY KEY, username VARCHAR(80) UNIQUE NOT NULL,
+ password_hash TEXT NOT NULL, role VARCHAR(20) NOT NULL CHECK(role IN ('ADMIN','EMPLOYEE')),
+ employee_code VARCHAR(50) REFERENCES employees(code) ON UPDATE CASCADE ON DELETE CASCADE,
+ active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS leave_requests (
+ id BIGSERIAL PRIMARY KEY, request_id VARCHAR(80) UNIQUE NOT NULL, employee_code VARCHAR(50) REFERENCES employees(code),
+ employee_name VARCHAR(160) NOT NULL, from_date DATE NOT NULL, to_date DATE NOT NULL,
+ leave_type VARCHAR(80) NOT NULL, reason TEXT, status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+ applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), reviewed_by VARCHAR(80), reviewed_at TIMESTAMPTZ, review_remarks TEXT
+);
+CREATE TABLE IF NOT EXISTS attendance_requests (
+ id BIGSERIAL PRIMARY KEY, request_id VARCHAR(80) UNIQUE NOT NULL, employee_code VARCHAR(50) REFERENCES employees(code),
+ employee_name VARCHAR(160) NOT NULL, attendance_date DATE NOT NULL, requested_in_time TIME,
+ requested_out_time TIME, reason TEXT, status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+ applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), reviewed_by VARCHAR(80), reviewed_at TIMESTAMPTZ, review_remarks TEXT
+);
+CREATE TABLE IF NOT EXISTS geofence_locations (
+ id BIGSERIAL PRIMARY KEY, name VARCHAR(160) NOT NULL, latitude DOUBLE PRECISION NOT NULL,
+ longitude DOUBLE PRECISION NOT NULL, radius_m INTEGER NOT NULL DEFAULT 100, active BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS geofence_permissions (
+ employee_code VARCHAR(50) PRIMARY KEY REFERENCES employees(code) ON DELETE CASCADE,
+ approved BOOLEAN NOT NULL DEFAULT FALSE, approved_by VARCHAR(80), approved_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS attendance_punches (
+ id BIGSERIAL PRIMARY KEY, employee_code VARCHAR(50) NOT NULL REFERENCES employees(code),
+ punch_type VARCHAR(10) NOT NULL CHECK(punch_type IN ('IN','OUT')), punched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ latitude DOUBLE PRECISION NOT NULL, longitude DOUBLE PRECISION NOT NULL, accuracy_m DOUBLE PRECISION,
+ distance_m DOUBLE PRECISION NOT NULL, location_id BIGINT REFERENCES geofence_locations(id),
+ source VARCHAR(30) NOT NULL DEFAULT 'GEOFENCE'
+);
+CREATE INDEX IF NOT EXISTS idx_punch_employee_time ON attendance_punches(employee_code,punched_at DESC);
+CREATE TABLE IF NOT EXISTS salary_structures (
+ employee_code VARCHAR(50) PRIMARY KEY REFERENCES employees(code) ON DELETE CASCADE,
+ basic_salary NUMERIC(12,2) DEFAULT 0, hra NUMERIC(12,2) DEFAULT 0, special_allowance NUMERIC(12,2) DEFAULT 0,
+ travelling_allowance NUMERIC(12,2) DEFAULT 0, esic NUMERIC(12,2) DEFAULT 0, ppf NUMERIC(12,2) DEFAULT 0,
+ tds NUMERIC(12,2) DEFAULT 0, bank_name TEXT, account_number TEXT, ifsc TEXT, joining_date DATE,
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS payroll_records (
+ id BIGSERIAL PRIMARY KEY, payroll_id VARCHAR(80) UNIQUE NOT NULL, salary_month VARCHAR(7) NOT NULL,
+ employee_code VARCHAR(50) REFERENCES employees(code), payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS notifications (
+ id BIGSERIAL PRIMARY KEY, employee_code VARCHAR(50), message TEXT NOT NULL,
+ status VARCHAR(20) NOT NULL DEFAULT 'UNREAD', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS audit_logs (
+ id BIGSERIAL PRIMARY KEY, username VARCHAR(80), action VARCHAR(100) NOT NULL, details JSONB DEFAULT '{}'::jsonb,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

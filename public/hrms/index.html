@@ -1,0 +1,2173 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --primary:#1746a2;
+      --dark:#102b59;
+      --bg:#f3f6fc;
+      --text:#20263a;
+      --muted:#8992a5;
+      --border:#e4eaf3;
+      --green:#159b66;
+      --red:#dc4141;
+      --shadow:0 12px 32px rgba(26,35,70,.10);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer;border:0}
+    .hidden{display:none!important}
+    .login-page{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(140deg,#eff0ff,#f8f9fc)}
+    .login-card{background:white;width:100%;max-width:430px;padding:36px;border-radius:22px;box-shadow:var(--shadow)}
+    .brand{font-size:27px;font-weight:800;color:var(--primary);letter-spacing:-1px}
+    .brand span{color:var(--dark)}
+    .subtitle{color:var(--muted);font-size:13px;line-height:1.7}
+    h2{font-size:23px;margin:22px 0 7px}
+    label{display:block;font-size:12px;font-weight:700;margin:17px 0 8px}
+    input,select,textarea{width:100%;padding:13px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--text);outline:none}
+    input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(23,70,162,.10)}
+    .input-row{display:flex;gap:7px}
+    .input-row input{min-width:0}
+    .primary{background:var(--primary);color:white;padding:13px 18px;border-radius:10px;font-weight:700}
+    .primary:hover{background:#12377f}
+    .secondary{background:#eeedff;color:var(--primary);padding:11px 15px;border-radius:9px;font-weight:700}
+    .danger{background:#fff0f0;color:var(--red);padding:9px 12px;border-radius:8px;font-weight:700}
+    .login-submit{width:100%;margin-top:23px}
+    .link{background:transparent;color:var(--primary);padding:15px 0 0;font-size:12px;font-weight:700}
+    .employee-preview{margin-top:12px;background:#f0fdf7;border:1px solid #cceedd;padding:12px;border-radius:10px;color:#147b52;font-size:12px}
+    .app{min-height:100vh;display:flex}
+    aside{width:255px;background:var(--dark);padding:25px 17px;color:white;flex-shrink:0;display:flex;flex-direction:column}
+    aside .brand{color:white;margin:0 10px 32px}
+    .nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1.3px;color:#818aa8;padding:14px 12px 7px}
+    .nav{width:100%;display:flex;align-items:center;gap:12px;padding:13px 12px;border-radius:10px;margin:3px 0;background:transparent;color:#c5cbe0;text-align:left;font-size:12px;font-weight:600}
+    .nav:hover,.nav.active{background:rgba(255,255,255,.15);color:white}
+    .nav-icon{width:20px;text-align:center;font-size:16px}
+    .nav.logout{margin-top:auto;color:#ffaaaa;background:#3d263a}
+    main{flex:1;min-width:0;padding:28px 32px;height:100vh;overflow-y:auto;overscroll-behavior:contain}
+    .topbar{position:sticky;top:-28px;z-index:100;background:rgba(243,246,252,.96);backdrop-filter:blur(12px);padding:8px 0 14px;margin-top:-8px}
+    #appSidebar{height:100vh;position:sticky;top:0;overflow-y:auto;overscroll-behavior:contain}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:25px}
+    .topbar h2{margin:0 0 5px;font-size:22px}
+    .muted{color:var(--muted);font-size:12px}
+    .profile{display:flex;align-items:center;gap:10px}
+    .avatar{width:42px;height:42px;border-radius:13px;background:#e8e6ff;color:var(--primary);display:grid;place-items:center;font-weight:800}
+    .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px;margin-bottom:20px}
+    .card,.panel{background:white;border:1px solid var(--border);border-radius:15px;padding:20px;box-shadow:var(--shadow)}
+    .card-label{font-size:12px;color:var(--muted);font-weight:600}
+    .card-number{font-size:29px;font-weight:800;margin-top:12px;letter-spacing:-1px}
+    .card-note{font-size:10px;color:var(--muted);margin-top:5px}
+    .panel{margin-bottom:18px}
+    .card,.panel,.balance-card,.login-card,.password-card{box-shadow:0 12px 32px rgba(26,35,70,.10)}
+    .balance-card{transition:transform .2s ease,box-shadow .2s ease}
+    .balance-card:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(26,35,70,.14)}
+    .notification-wrap{position:relative}
+    .notification-trigger{position:relative;width:42px;height:42px;border-radius:12px;background:#f0efff;color:var(--primary);font-size:20px;display:grid;place-items:center}
+    .notification-count{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:20px;background:#dc4141;color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center;border:2px solid #fff}
+    .notification-dropdown{position:absolute;right:0;top:52px;width:min(360px,calc(100vw - 30px));max-height:440px;overflow:auto;background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;box-shadow:0 18px 48px rgba(20,25,50,.20);z-index:1400;opacity:0;transform:translateY(-10px) scale(.98);pointer-events:none;transition:opacity .22s ease,transform .22s ease}
+    .notification-dropdown.open{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+    .notification-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 2px 12px;border-bottom:1px solid var(--border)}
+    .notification-head strong{font-size:14px}
+    .notification-item{padding:11px 7px;border-bottom:1px solid #f0f1f6;font-size:11px;line-height:1.5}
+    .notification-item.unread{background:#f7f6ff;border-radius:9px}
+    .notification-item small{display:block;color:var(--muted);margin-top:4px}
+    .notification-empty{text-align:center;padding:24px 8px;color:var(--muted);font-size:12px}
+    .quick-actions{display:flex;gap:5px;flex-wrap:wrap}
+    .quick-actions button{font-size:10px;padding:7px 9px}
+    .remarks-cell{white-space:normal;min-width:150px;max-width:240px;color:#b42318;font-size:11px}
+    .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:17px}
+    .panel h3{font-size:15px;margin:0}
+    .section{display:none}
+    .section.active{display:block}
+    .table-wrap{width:100%;overflow-x:auto}
+    table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:11px}
+    th{background:#f8f9fc;color:#7b8497;font-weight:700;text-align:left}
+    th,td{padding:13px 11px;border-bottom:1px solid #edf0f5}
+    tbody tr:hover{background:#fafaff}
+    .badge{display:inline-block;padding:6px 9px;border-radius:30px;font-size:10px;font-weight:700}
+    .badge.PENDING{background:#fff5db;color:#a36c00}
+    .badge.APPROVED,.badge.Present,.badge.ACTIVE{background:#e2f8ee;color:#128354}
+    .badge.REJECTED,.badge.Absent{background:#ffe9e9;color:#c33232}
+    .badge.REVOKED,.badge.CANCELLED{background:#eef0f5;color:#626b7d}
+    .badge.Half.Day{background:#fff1dd;color:#ad6900}
+    .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+    .form-grid .full{grid-column:1/-1}
+    .form-grid button{margin-top:20px}
+    .form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .balance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+    .balance-card{padding:15px;border:1px solid var(--border);border-radius:12px;background:#fafaff}
+    .balance-card strong{font-size:23px;display:block;margin:8px 0}
+    .balance-card small{color:var(--muted);font-size:10px}
+    .empty{text-align:center;padding:30px;color:var(--muted)}
+    .loader{position:fixed;inset:0;background:rgba(15,20,40,.38);display:grid;place-items:center;z-index:1000;backdrop-filter:blur(3px)}
+    .loader-box{background:white;padding:30px 34px;border-radius:18px;min-width:280px;max-width:calc(100vw - 36px);text-align:center;box-shadow:0 24px 70px rgba(20,25,55,.24);border:1px solid #ecebff;animation:loaderPop .22s ease-out}
+    .spinner{width:46px;height:46px;border:4px solid #e7e5ff;border-top-color:var(--primary);border-right-color:var(--primary);border-radius:50%;animation:spin .72s linear infinite;margin:0 auto 16px}
+    .loader-progress{height:6px;background:#efedff;border-radius:99px;overflow:hidden;margin:16px 0 0}
+    .loader-progress:after{content:'';display:block;width:38%;height:100%;border-radius:99px;background:linear-gradient(90deg,#7769ef,#4e43d8);animation:progressMove 1.15s ease-in-out infinite}
+    @keyframes progressMove{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+    @keyframes loaderPop{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .loader-text{font-size:12px;font-weight:700}
+    .toast{position:fixed;bottom:25px;right:25px;max-width:380px;padding:15px 19px;border-radius:11px;background:#20283c;color:white;font-size:12px;font-weight:600;z-index:1100;box-shadow:var(--shadow)}
+    .toast.success{background:#137b53}
+    .toast.error{background:#bd3535}
+    .mobile-menu{display:none}
+    .admin-actions{display:flex;gap:6px}
+    .stat-click{cursor:pointer;text-align:left;width:100%;border:0}
+    .stat-click:focus{outline:3px solid rgba(23,70,162,.25);outline-offset:2px}
+    .attendance-filters{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:end}
+    .attendance-filters label{margin-top:0}
+    .attendance-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+    .report-meta{font-size:11px;color:var(--muted)}
+    .report-table th{position:sticky;top:0;z-index:1}
+    .report-table td:last-child,.report-table th:last-child{font-weight:800;color:var(--primary)}
+    .export-btn{background:#137b53;color:#fff;padding:11px 15px;border-radius:9px;font-weight:700}
+    .export-btn:hover{background:#0f6846}
+    @media(max-width:900px){.attendance-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:680px){.attendance-filters{grid-template-columns:1fr}.attendance-toolbar{align-items:stretch}.attendance-toolbar button{width:100%}}
+
+    .mobile-menu{display:none;width:42px;height:42px;border-radius:12px;background:transparent;color:var(--dark);align-items:center;justify-content:center;position:relative;z-index:1202}
+    .hamburger{width:22px;height:18px;position:relative;display:block}
+    .hamburger span{position:absolute;left:0;width:22px;height:2px;border-radius:3px;background:currentColor;transition:transform .25s ease,top .25s ease,opacity .2s ease}
+    .hamburger span:nth-child(1){top:1px}.hamburger span:nth-child(2){top:8px}.hamburger span:nth-child(3){top:15px}
+    .mobile-menu.open .hamburger span:nth-child(1){top:8px;transform:rotate(45deg)}
+    .mobile-menu.open .hamburger span:nth-child(2){opacity:0}
+    .mobile-menu.open .hamburger span:nth-child(3){top:8px;transform:rotate(-45deg)}
+    .sidebar-scrim{display:none}
+    .profile-trigger{border:0;cursor:pointer}
+    .password-modal{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;padding:18px;background:rgba(15,20,40,.22);backdrop-filter:blur(2px)}
+    .password-card{width:min(100%,430px);background:#fff;border:1px solid var(--border);border-radius:18px;padding:24px;box-shadow:0 20px 70px rgba(20,25,50,.2)}
+    .day-list-modal{position:fixed;inset:0;z-index:1900;display:none;place-items:center;padding:16px;background:rgba(15,20,40,.42)}
+    .day-list-modal.open{display:grid}
+    .day-list-card{width:min(100%,620px);max-height:min(80vh,680px);overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 24px 80px rgba(20,25,50,.28)}
+    .day-list-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+    .day-list-card h3{margin:0}
+    .day-list-row{display:flex;justify-content:space-between;gap:12px;padding:12px 4px;border-bottom:1px solid var(--border);font-size:13px}
+    .day-list-row small{display:block;color:var(--muted);margin-top:3px}
+    .confirm-modal{position:fixed;inset:0;z-index:1800;display:grid;place-items:center;padding:18px;background:rgba(15,20,40,.42);backdrop-filter:blur(4px);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility .2s ease}
+    .confirm-modal.open{opacity:1;visibility:visible}
+    .confirm-card{width:min(100%,460px);background:#fff;border:1px solid var(--border);border-radius:18px;padding:24px;box-shadow:0 24px 80px rgba(20,25,50,.28);transform:translateY(12px) scale(.98);transition:transform .22s ease}
+    .confirm-modal.open .confirm-card{transform:translateY(0) scale(1)}
+    .confirm-card h3{margin:0 0 9px;font-size:18px}.confirm-card p{font-size:13px;line-height:1.65;color:var(--muted);white-space:pre-line;margin:0}
+    .confirm-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}.confirm-actions button{min-width:110px}
+    .comp-generated{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border-radius:30px;background:#e2f8ee;color:#128354;font-size:10px;font-weight:800}
+
+    .password-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .password-head h3{margin:0;font-size:18px}
+    .icon-close{width:36px;height:36px;border-radius:10px;background:#f1f2f8;color:#333;cursor:pointer;font-size:20px}
+    .password-actions{display:flex;gap:10px;margin-top:20px}
+    .password-actions button{flex:1}
+    .password-hint{font-size:11px;color:var(--muted);margin-top:8px}
+    @media(max-width:680px){
+      .app{display:block}
+      #appSidebar{position:fixed;top:0;right:0;left:auto;bottom:0;width:min(82vw,300px);height:100dvh;padding:22px 16px;display:flex;flex-direction:column;align-items:stretch;gap:5px;overflow-y:auto;overflow-x:hidden;z-index:1201;background:rgba(23,28,53,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:-12px 0 35px rgba(0,0,0,.10);transform:translateX(110%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+      body.menu-open aside{transform:translateX(0)}
+      .sidebar-scrim{display:block;position:fixed;inset:0;z-index:1200;background:transparent;opacity:0;pointer-events:none;transition:opacity .25s ease}
+      body.menu-open .sidebar-scrim{opacity:1;pointer-events:auto}
+      aside .brand{font-size:22px;margin:4px 10px 22px}
+      .nav-label{display:block}
+      .nav{width:100%;white-space:normal;padding:13px 12px;font-size:12px;gap:12px;margin:3px 0}
+      .nav-icon{font-size:16px;width:20px}
+      .nav.logout{margin-top:auto}
+      .mobile-menu{display:flex;flex-shrink:0}
+      .topbar{justify-content:flex-start;gap:10px}
+      .topbar-title{flex:1;min-width:0}
+      .topbar h2{font-size:19px}
+      .topbar .profile{margin-left:auto;gap:7px}
+      .topbar .profile .secondary{padding:9px 10px;font-size:11px}
+      main{padding:15px;height:100dvh;overflow-y:auto}
+      .topbar{top:-15px;padding-top:6px}
+      .topbar{margin-bottom:17px}
+      .cards{gap:9px}
+      .card{padding:14px}
+      .card-number{font-size:24px}
+      .card-label{font-size:10px}
+      .panel{padding:14px}
+      .form-grid{grid-template-columns:1fr}
+      .form-grid .full{grid-column:auto}
+      .balance-grid{grid-template-columns:repeat(3,1fr);gap:7px}
+      .balance-card{padding:10px}
+      .balance-card strong{font-size:19px}
+      .login-card{padding:25px}
+      .toast{left:15px;right:15px;bottom:15px;max-width:none}
+    }
+    button:disabled{opacity:.55;cursor:not-allowed}
+    @media(max-width:1050px){
+      aside{width:215px}
+      main{padding:22px}
+      .cards{grid-template-columns:repeat(2,1fr)}
+    }
+
+    /* Responsive performance: compact layouts and contained scrolling on phones/tablets. */
+    .table-wrap{max-width:100%;overflow:auto;-webkit-overflow-scrolling:touch;contain:content}
+    .panel{min-width:0}
+    @media(max-width:760px){.form-grid{grid-template-columns:1fr!important}.cards{grid-template-columns:repeat(2,minmax(0,1fr))!important}.panel{padding:14px!important}.table-wrap table{min-width:680px}.form-actions button,button{min-height:40px}}
+    @media(max-width:420px){.cards{grid-template-columns:1fr 1fr!important}.panel-head{gap:8px;flex-wrap:wrap}}
+  
+.comp-generated{display:inline-block;padding:7px 10px;border-radius:20px;background:#e4f8ef;color:#16835c;font-weight:700;font-size:12px}
+  .employee-inline-select{min-width:130px;max-width:190px;padding:7px 9px;border:1px solid var(--border,#e9ebf2);border-radius:9px;background:#fff;color:var(--text,#20263a);font:inherit;font-size:12px}
+  .employee-inline-select.status-select{min-width:125px;font-weight:700}
+
+/* ===== BRIGHT FUTURE BRAND THEME ===== */
+.login-page{background:radial-gradient(circle at 12% 12%,#dceaff 0,transparent 34%),radial-gradient(circle at 88% 88%,#fff0d9 0,transparent 34%),linear-gradient(135deg,#f4f8ff,#fff)}
+.login-card{border:1px solid rgba(255,255,255,.95);box-shadow:0 22px 65px rgba(20,48,95,.13)}
+.brand{display:flex;align-items:center;gap:13px;font-size:24px;font-weight:800;letter-spacing:-.5px}
+.brand-logo{width:58px;height:58px;object-fit:contain;flex-shrink:0;background:#fff;border-radius:12px}
+.brand-copy{display:flex;flex-direction:column;gap:4px}
+.brand-copy strong{line-height:1.15;color:var(--primary)}
+.brand-copy small{font-size:10px;letter-spacing:2px;font-weight:800;color:#f39a23}
+.login-brand{margin-bottom:20px}
+aside .brand{margin:0 8px 32px;color:#fff}
+aside .brand-logo{width:52px;height:52px;padding:2px}
+aside .brand-copy strong{color:#fff}
+aside{background:linear-gradient(180deg,#102b59,#173f78)}
+.card,.panel{box-shadow:0 10px 28px rgba(20,48,95,.07);transition:box-shadow .2s ease,transform .2s ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(20,48,95,.12)}
+.notification-trigger{background:#edf3ff;color:var(--primary)}
+.secondary{background:#edf3ff;color:var(--primary)}
+@media(max-width:680px){.brand-logo{width:50px;height:50px}.login-card{border-radius:20px}}
+
+    /* ===== BRIGHT FUTURE PREMIUM COLOURFUL UI ===== */
+    .cards { gap:18px; margin-bottom:24px; }
+    .cards .card {
+      position:relative; isolation:isolate; overflow:hidden;
+      min-height:132px; padding:21px; border:0; border-radius:18px;
+      color:#fff; box-shadow:0 12px 26px rgba(23,52,105,.17);
+      transition:transform .25s ease,box-shadow .25s ease;
+    }
+    .cards .card::after {
+      content:""; position:absolute; z-index:-1; width:112px; height:112px;
+      right:-32px; top:-38px; border-radius:50%;
+      background:rgba(255,255,255,.13);
+      box-shadow:0 0 0 18px rgba(255,255,255,.06);
+    }
+    .cards .card:nth-child(4n+1){background:linear-gradient(135deg,#1746a2,#3978e8)}
+    .cards .card:nth-child(4n+2){background:linear-gradient(135deg,#07865c,#20b486)}
+    .cards .card:nth-child(4n+3){background:linear-gradient(135deg,#c66a0a,#f2ad32)}
+    .cards .card:nth-child(4n+4){background:linear-gradient(135deg,#7136bd,#a16be8)}
+    .cards .card:hover{transform:translateY(-5px);box-shadow:0 18px 34px rgba(23,52,105,.23)}
+    .cards .card-label,.cards .card-note{position:relative;z-index:1;color:rgba(255,255,255,.92)}
+    .cards .card-label{font-size:12px;font-weight:700;letter-spacing:.2px}
+    .cards .card-number{position:relative;z-index:1;margin-top:14px;color:#fff;font-size:31px;font-weight:800;letter-spacing:-.8px}
+    .cards .card-note{margin-top:6px;font-size:10px}
+
+    .panel {
+      position:relative; border:1px solid #e5ebf5; border-radius:17px;
+      background:linear-gradient(180deg,#fff,#fcfdff);
+      box-shadow:0 8px 24px rgba(16,43,89,.08);
+      transition:box-shadow .22s ease,border-color .22s ease;
+    }
+    .panel:hover{border-color:#d5e2f7;box-shadow:0 13px 30px rgba(16,43,89,.12)}
+    .panel-head{padding-bottom:12px;border-bottom:1px solid #edf1f7}
+    .panel h3{color:#173766;font-weight:750}
+
+    .balance-card{border:1px solid transparent;border-radius:14px;box-shadow:0 6px 16px rgba(16,43,89,.07)}
+    .balance-card:nth-child(3n+1){background:linear-gradient(135deg,#edf4ff,#f8fbff);border-color:#dce9ff}
+    .balance-card:nth-child(3n+2){background:linear-gradient(135deg,#eafaf3,#f7fffb);border-color:#d4f2e3}
+    .balance-card:nth-child(3n+3){background:linear-gradient(135deg,#fff5e8,#fffbf5);border-color:#f8e5c8}
+
+    .primary{background:linear-gradient(135deg,#1746a2,#2868cf);box-shadow:0 5px 13px rgba(23,70,162,.18);transition:transform .2s ease,box-shadow .2s ease}
+    .primary:hover{background:linear-gradient(135deg,#12377f,#1e56b4);transform:translateY(-1px);box-shadow:0 8px 18px rgba(23,70,162,.24)}
+    .secondary{background:#edf4ff;color:#1746a2;border:1px solid #dce8fb}
+    th{background:linear-gradient(135deg,#edf3ff,#f7f9ff);color:#34527e}
+    tbody tr{transition:background .18s ease}
+    tbody tr:hover{background:#f3f7ff}
+    @media(max-width:760px){
+      .cards{gap:10px}
+      .cards .card{min-height:116px;padding:15px;border-radius:15px}
+      .cards .card-number{font-size:25px}
+      .panel{border-radius:14px}
+    }
+
+    @media(min-width:1100px){
+      #stats.cards{grid-template-columns:repeat(6,minmax(0,1fr));}
+    }
+
+
+    .employee-directory-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap;min-width:min(100%,520px)}
+    .directory-filter-field{display:flex;flex-direction:column;gap:6px;min-width:190px;flex:1}
+    .directory-filter-field label{font-size:11px;font-weight:800;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:0}
+    .directory-filter-field select,.directory-search-wrap{height:43px;border:1px solid #dce4f1;border-radius:12px;background:#fff;box-shadow:0 3px 10px rgba(24,54,105,.05)}
+    .directory-filter-field select{padding:0 12px;font:inherit;color:var(--text);width:100%}
+    .directory-search-wrap{display:flex;align-items:center;gap:9px;padding:0 10px 0 13px;min-width:250px}
+    .directory-search-wrap>span{font-size:23px;line-height:1;color:#6b83a8}
+    .directory-search-wrap input{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;margin:0!important;min-width:0;width:100%;height:100%;font:inherit}
+    .directory-search-wrap:focus-within{border-color:#3978e8;box-shadow:0 0 0 3px rgba(57,120,232,.12)}
+    .directory-clear{border:0;background:#edf3ff;color:#315a9c;border-radius:8px;width:26px;height:26px;min-height:26px!important;font-size:18px;line-height:1;cursor:pointer}
+    .attendance-punch-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--border)}
+    .attendance-punch-row:last-child{border-bottom:0}
+    .attendance-punch-row strong{display:block;font-size:13px}
+    .attendance-punch-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .attendance-punch-meta{text-align:right;font-size:12px;font-weight:700;white-space:nowrap}
+    .attendance-punch-meta small{font-weight:500}
+    @media(max-width:760px){.employee-directory-filters{min-width:100%;width:100%;display:grid;grid-template-columns:1fr}.directory-filter-field{min-width:0}.directory-search-wrap{min-width:0}}
+
+</style>
+</head>
+
+<body>
+
+<!-- LOADER -->
+<div id="loader" class="loader hidden">
+  <div class="loader-box">
+    <div class="spinner"></div>
+    <div id="loaderText" class="loader-text">Please wait...</div>
+    <div class="loader-progress"></div>
+    <div class="muted" style="font-size:10px;margin-top:10px">Please do not close or refresh this page.</div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<div id="dayListModal" class="day-list-modal" role="dialog" aria-modal="true" onclick="if(event.target===this)closeDayListModal()">
+  <div class="day-list-card"><header><h3 id="dayListTitle">Today</h3><button class="icon-close" type="button" onclick="closeDayListModal()">×</button></header><div id="todayAttendanceFilters" class="attendance-filters" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0;display:none"><div><label for="todayAttendanceLocation">Location</label><select id="todayAttendanceLocation" onchange="renderTodayAttendancePopup()"><option value="ALL">All Locations</option></select></div><div><label for="todayAttendanceSearch">Employee Name / ID</label><input id="todayAttendanceSearch" type="search" placeholder="Search employee" oninput="renderTodayAttendancePopup()"></div></div><div id="dayListContent"></div></div>
+</div>
+<div id="salaryReplaceModal" class="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="salaryReplaceTitle" onclick="if(event.target===this)resolveSalaryReplace(false)">
+  <div class="confirm-card">
+    <h3 id="salaryReplaceTitle">Replace Existing Salary Slip?</h3>
+    <p id="salaryReplaceMessage">A salary slip already exists for this employee and month.</p>
+    <div class="confirm-actions">
+      <button class="secondary" type="button" onclick="resolveSalaryReplace(false)">No, Keep Old</button>
+      <button class="primary" type="button" onclick="resolveSalaryReplace(true)">Yes, Replace</button>
+    </div>
+  </div>
+</div>
+<div id="sidebarScrim" class="sidebar-scrim" onclick="closeSidebar()"></div>
+<div id="passwordModal" class="password-modal hidden" onclick="if(event.target===this)closePasswordModal()">
+  <div class="password-card">
+    <div class="password-head"><h3>Change Password</h3><button class="icon-close" type="button" onclick="closePasswordModal()">×</button></div>
+    <p class="subtitle">Enter your current password and choose a new password.</p>
+    <label for="profileCurrentPassword">Current Password</label>
+    <div class="input-row"><input id="profileCurrentPassword" type="password" autocomplete="current-password" placeholder="Current password"><button class="secondary" type="button" onclick="togglePassword('profileCurrentPassword',this)">Show</button></div>
+    <label for="profileNewPassword">New Password</label>
+    <div class="input-row"><input id="profileNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters"><button class="secondary" type="button" onclick="togglePassword('profileNewPassword',this)">Show</button></div>
+    <label for="profileConfirmPassword">Confirm New Password</label>
+    <div class="input-row"><input id="profileConfirmPassword" type="password" autocomplete="new-password" placeholder="Re-enter new password"><button class="secondary" type="button" onclick="togglePassword('profileConfirmPassword',this)">Show</button></div>
+    <div class="password-hint">New password must match in both fields.</div>
+    <div class="password-actions"><button class="secondary" type="button" onclick="closePasswordModal()">Cancel</button><button class="primary" type="button" onclick="submitProfilePassword(this)">Update Password</button></div>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginPage" class="login-page">
+  <div class="login-card">
+    <div class="brand login-brand"><img class="brand-logo" src="/Logo.png" alt="Bright Future Logo"><div class="brand-copy"><strong>Bright Future</strong><small>HRMS PORTAL</small></div></div>
+    <div class="subtitle">Workforce Management System</div>
+
+    <div id="loginBox">
+      <h2>Welcome back!</h2>
+      <p class="subtitle">Sign in to access your employee dashboard.</p>
+
+      <label>Employee ID / Admin ID</label>
+      <input id="username" placeholder="Enter your employee ID"
+        autocomplete="username" oninput="lookupEmployee()">
+
+      <div id="employeePreview" class="employee-preview hidden"></div>
+
+      <label>Password</label>
+      <div class="input-row">
+        <input id="password" type="password"
+          placeholder="Enter your password" autocomplete="current-password">
+        <button class="secondary" type="button"
+          onclick="togglePassword('password',this)">Show</button>
+      </div>
+
+      <button class="primary login-submit" onclick="doLogin(this)">Sign In →</button>
+      <button class="link" onclick="showForgot()">Forgot Password?</button>
+    </div>
+
+    <div id="forgotBox" class="hidden">
+      <h2>Reset Password</h2>
+      <p class="subtitle">Contact HR/Admin to retrieve your OTP from the notification sheet.</p>
+      <label>Employee ID</label>
+      <input id="forgotUser" placeholder="Employee ID">
+      <button class="primary login-submit" onclick="requestOTP(this)">Generate OTP</button>
+
+      <label>OTP</label>
+      <input id="otp" maxlength="6" placeholder="Enter 6 digit OTP">
+
+      <label>New Password</label>
+      <div class="input-row">
+        <input id="newPass" type="password" placeholder="New password">
+        <button class="secondary" onclick="togglePassword('newPass',this)">Show</button>
+      </div>
+
+      <label>Confirm Password</label>
+      <input id="confirmPass" type="password" placeholder="Confirm password">
+      <button class="primary login-submit" onclick="resetPassword(this)">Reset Password</button>
+      <button class="link" onclick="showLogin()">Back to Login</button>
+    </div>
+  </div>
+</div>
+
+<!-- APPLICATION -->
+<div id="appPage" class="app hidden">
+
+  <aside id="appSidebar">
+    <div class="brand"><img class="brand-logo" src="/Logo.png" alt="Bright Future Logo"><div class="brand-copy"><strong>Bright Future</strong><small>HRMS</small></div></div>
+
+    <div id="employeeNav">
+      <div class="nav-label">Employee Menu</div>
+      <button class="nav active" onclick="showSection('dashboard',this)"><span class="nav-icon">⌂</span> Dashboard</button>
+      <button class="nav" onclick="showSection('attendance',this)"><span class="nav-icon">◷</span> Attendance</button>
+      <button class="nav" onclick="showSection('correction',this)"><span class="nav-icon">✎</span> Correction</button>
+      <button class="nav" onclick="showSection('leave',this)"><span class="nav-icon">▣</span> Apply Leave</button>
+      <button class="nav" onclick="showSection('balance',this)"><span class="nav-icon">▤</span> Leave Balance</button>
+      <button class="nav" onclick="showSection('mySalary',this)">₹ Salary Slips</button>
+      <button class="nav logout" onclick="doLogout()">↪ Logout</button>
+    </div>
+
+    <div id="adminNav" class="hidden">
+      <div class="nav-label">Administration</div>
+      <button class="nav active" onclick="showSection('dashboard',this)">⌂ Dashboard</button>
+      <button class="nav" onclick="showSection('employees',this)">♙ Employees</button>
+      <button class="nav" onclick="showSection('employeeAttendance',this)">◷ Employee Attendance</button>
+      <button class="nav" onclick="showSection('leaves',this)">▣ Leave Requests</button>
+      <button class="nav" onclick="showSection('adminLeaveBalance',this)">▤ Opening Leave Balance</button>
+      <button class="nav" onclick="showSection('weekOffAdmin',this)">◷ Weekly Off Setup</button>
+      <button class="nav" onclick="showSection('corrections',this)">◷ Corrections</button>
+      <button class="nav" onclick="showSection('salaryAdmin',this)">₹ Salary Management</button>
+      <button class="nav logout" onclick="doLogout()">↪ Logout</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button id="mobileMenuButton" class="mobile-menu" type="button" aria-label="Open menu" aria-expanded="false" onclick="toggleSidebar()">
+        <span class="hamburger"><span></span><span></span><span></span></span>
+      </button>
+      <div class="topbar-title">
+        <h2 id="pageTitle">Dashboard</h2>
+        <div id="welcome" class="muted">Welcome to Bright Future HRMS HRMS</div>
+      </div>
+      <div class="profile">
+        <div id="notificationWrap" class="notification-wrap hidden">
+          <button id="notificationButton" class="notification-trigger" type="button" title="Notifications" aria-label="Notifications" onclick="toggleNotifications()">🔔<span id="notificationCount" class="notification-count hidden">0</span></button>
+          <div id="notificationDropdown" class="notification-dropdown">
+            <div class="notification-head"><strong>Notifications</strong><button class="secondary" type="button" onclick="markAllNotificationsRead()">Mark all read</button></div>
+            <div id="notificationItems"></div>
+            
+          </div>
+        </div>
+        <button class="secondary" onclick="refresh()">↻ Refresh</button>
+        <button class="avatar profile-trigger" id="avatar" type="button" title="Profile / Change Password" onclick="openPasswordModal()">U</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="section-dashboard" class="section active">
+      <div id="employeeMonthFilterWrap" class="panel hidden" style="padding:14px 18px;margin-bottom:15px">
+        <label for="employeeMonthFilter" style="margin:0 0 8px">Salary Cycle Month</label>
+        <select id="employeeMonthFilter" onchange="renderEmployeeDashboard()"></select>
+      </div>
+      <div class="cards" id="stats"></div>
+      <div id="todayDayCards" class="cards hidden"></div>
+      <div id="adminGeofenceDashboardPanel" class="panel hidden">
+        <div class="panel-head"><h3>Office Geofence Locations</h3><span class="muted">Manage saved office coordinates</span></div>
+        <div class="table-wrap"><table id="dashboardGeofenceOfficeTable"></table></div>
+      </div>
+      <div id="employeeWelcome" class="panel hidden">
+        <h3 id="employeeName"></h3>
+        <p class="muted" id="employeeDetails"></p>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3 id="recentHeading">Recent Activity</h3>
+          <span class="muted">Latest records</span>
+        </div>
+        <div class="table-wrap"><table id="recentTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ATTENDANCE -->
+    <div id="section-attendance" class="section">
+      <div class="panel">
+        <h3>Geofence Attendance</h3>
+        <p class="muted">Allow location access. Check-In / Check-Out works only after Admin approval and inside the configured office radius.</p>
+        <div class="form-actions">
+          <button id="checkInButton" class="primary" type="button" onclick="punchLocalAttendance('IN',this)">📍 Check In</button>
+          <button id="checkOutButton" class="secondary" type="button" onclick="punchLocalAttendance('OUT',this)" disabled>📍 Check Out</button>
+        </div>
+        <div id="geoPunchStatus" class="muted" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <label for="employeeMonthFilterAttendance" style="margin:0 0 8px">Salary Cycle Month</label>
+        <select id="employeeMonthFilterAttendance" onchange="setEmployeeMonthFilter(this.value)"></select>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>My Attendance History</h3></div>
+        <div class="table-wrap"><table id="attendanceTable"></table></div>
+      </div>
+    </div>
+
+    <!-- CORRECTION FORM -->
+    <div id="section-correction" class="section">
+      <div class="panel">
+        <h3>Request Attendance Correction</h3>
+        <p class="muted">Monthly allowance: 4 approved requests. Salary cycle: 26th to 25th. Submit correction by the 28th of the cycle month.</p>
+        <div id="correctionLimit" class="muted"></div>
+        <div class="form-grid">
+          <div><label>Date</label><input id="cDate" type="date"></div>
+          <div><label>In Time</label><input id="cIn" type="time" step="1"></div>
+          <div><label>Out Time</label><input id="cOut" type="time" step="1"></div>
+          <div class="full"><label>Reason</label><textarea id="cReason" rows="3" placeholder="Explain the correction reason"></textarea></div>
+          <div class="full form-actions">
+            <button class="primary" onclick="submitCorrection(this)">Submit Request</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>My Correction History</h3>
+        <div class="table-wrap"><table id="myCorrections"></table></div>
+      </div>
+    </div>
+
+    <!-- LEAVE -->
+    <div id="section-leave" class="section">
+      <div class="panel">
+        <h3>Monthly Leave Balance</h3>
+        <div id="leaveBalanceCards" class="balance-grid"></div>
+      </div>
+      <div class="panel">
+        <h3>Apply for Leave</h3>
+        <p class="muted">Your available balance is validated before submission. Salary cycle: 26th to 25th. Submit leave by the 28th of the cycle month.</p>
+
+        <div class="form-grid">
+          <div><label>From Date</label><input id="lFrom" type="date" onchange="updateLeaveEstimate()"></div>
+          <div><label>To Date</label><input id="lTo" type="date" onchange="updateLeaveEstimate()"></div>
+          <div class="full">
+            <label>Leave Type</label>
+            <select id="lType" onchange="updateLeaveEstimate()">
+              <option value="Earned Leave">Earned Leave</option>
+              <option value="Comp-Off">Comp-Off</option>
+            </select>
+          </div>
+          <div class="full"><label>Reason</label><textarea id="lReason" rows="3" placeholder="Enter your reason"></textarea></div>
+          <div class="full"><div id="leaveEstimate" class="muted"></div></div>
+          <div class="full form-actions">
+            <button id="leaveSubmit" class="primary" onclick="submitLeave(this)">Submit Leave Application</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BALANCE -->
+    <div id="section-balance" class="section">
+      <div class="panel">
+        <h3>My Leave Applications</h3>
+        <div class="table-wrap"><table id="myLeaves"></table></div>
+      </div>
+      <div class="panel">
+        <h3>Comp-Off Ledger</h3>
+        <div class="table-wrap"><table id="myCompOff"></table></div>
+      </div>
+    </div>
+
+    <!-- EMPLOYEE SALARY SLIPS -->
+    <div id="section-mySalary" class="section">
+      <div class="panel"><div class="panel-head"><h3>My Salary Slips</h3></div><div class="table-wrap"><table id="mySalaryTable"></table></div></div>
+    </div>
+
+    <!-- ADMIN SALARY MANAGEMENT -->
+    <div id="section-salaryAdmin" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>Salary Structure</h3><span class="muted">Fixed employee-wise salary details</span></div>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="salaryStructureEmployee" onchange="loadSalaryStructure()"></select></div>
+          <div><label>Basic Salary</label><input id="ssBasic" type="number" min="0"></div>
+          <div><label>HRA</label><input id="ssHra" type="number" min="0"></div>
+          <div><label>Special Allowance</label><input id="ssSpecial" type="number" min="0"></div>
+          <div><label>Travelling Allowance</label><input id="ssTravel" type="number" min="0"></div>
+          <div><label>ESIC</label><input id="ssEsic" type="number" min="0"></div>
+          <div><label>PPF</label><input id="ssPpf" type="number" min="0"></div>
+          <div><label>TDS</label><input id="ssTds" type="number" min="0"></div>
+          <div><label>Bank Name</label><input id="ssBank"></div><div><label>Account Number</label><input id="ssAccount"></div><div><label>IFSC</label><input id="ssIfsc"></div><div><label>PAN</label><input id="ssPan"></div><div><label>UAN</label><input id="ssUan"></div><div><label>Aadhaar</label><input id="ssAadhaar"></div><div><label>Joining Date</label><input id="ssJoining" type="date"></div><div><label>Effective From (YYYY-MM)</label><input id="ssEffective" placeholder="2026-12"></div>
+          <div class="full"><button class="primary" onclick="saveSalaryStructure(this)">Save Salary Structure</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Generate Salary Slips</h3><span class="muted">Individual or bulk generation</span></div>
+        <div class="form-grid"><div><label>Salary Month</label><select id="payMonth" onchange="renderPayrollEntries()"></select></div><div><label>Employee Search</label><input id="paySearch" placeholder="Search ID / name / location" oninput="filterPayrollEmployees()"></div></div>
+        <div id="payEmployeeList" class="panel" style="max-height:260px;overflow:auto;margin-top:12px"></div>
+        <div id="payEntryArea" class="panel" style="margin-top:12px"><p class="muted">Select employees, then enter monthly Incentive, Arrear, Loan & Advance and Other Deduction. ESIC, PPF and TDS auto-fetch from salary structure and can be edited.</p></div>
+        <div class="form-grid" style="margin-top:12px"><button class="primary" onclick="generateSalarySlips(this)">Generate Selected Salary Slips</button><button class="secondary" type="button" onclick="autoGenerateSalarySlips(this)">⚡ Auto Generate Salary Slips</button></div>
+        <div class="panel" style="margin-top:14px">
+          <div class="panel-head"><h3>Excel / CSV Upload Salary Slips</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" type="button" onclick="downloadSalaryUploadTemplate()">Download Sample CSV</button><button class="secondary" type="button" onclick="downloadSalaryUploadExcelTemplate()">Download Sample Excel</button></div></div>
+          <p class="muted">Upload .xlsx, .xls or .csv. Required: Employee ID. Optional: Paid Days, Travel Allowance, Incentive, Arrear, ESIC, PPF, TDS, Loan & Advance, Other Deduction. Leave Travel Allowance blank to use the salary-structure amount prorated by paid days; enter an amount to pay that exact employee-wise travel allowance.</p>
+          <div class="form-grid">
+            <div class="full"><label>Choose Excel / CSV File</label><input id="salaryUploadFile" type="file" accept=".xlsx,.xls,.csv" onchange="previewSalaryUploadFile(this)"></div>
+            <div id="salaryUploadMonthWrap" class="hidden"><label>Select Salary Month</label><select id="salaryUploadMonth"></select></div>
+            <div id="salaryUploadMeta" class="full muted">No file selected.</div>
+            <div id="salaryUploadPreview" class="full"></div>
+            <div id="salaryUploadAction" class="full hidden"><button class="primary" type="button" onclick="uploadSalarySlipsFromFile(this)">Upload & Generate Salary Slips</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel"><div class="panel-head"><h3>Generated Salary Slips</h3><button class="secondary" onclick="loadSalarySlips()">Refresh</button></div><div class="table-wrap"><table id="adminSalaryTable"></table></div></div>
+    </div>
+
+    <!-- ADMIN EMPLOYEES -->
+    <div id="section-employees" class="section">
+      <div class="panel">
+        <h3>Add New Employee</h3>
+        <div class="form-grid">
+          <div><label>Employee Code *</label><input id="newEmpCode" placeholder="e.g. BFG018"></div>
+          <div><label>Employee Name *</label><input id="newEmpName" placeholder="Full name"></div>
+          <div><label>Center / Location</label><input id="newEmpLocation" placeholder="Sasaram"></div>
+          <div><label>Designation</label><input id="newEmpDesignation" placeholder="Designation"></div>
+          <div><label>Initial Password</label><div class="input-row"><input id="newEmpPassword" type="password" value="ChangeMe@123" autocomplete="new-password"><button class="secondary" type="button" onclick="togglePassword('newEmpPassword',this)">Show</button></div></div>
+          <div class="form-actions"><button class="primary" type="button" onclick="createLocalEmployee(this)">Add Employee</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Office Geofence Setup</h3>
+        <p class="muted">Add multiple office locations. Each employee can be approved for one or more offices from the Employee Directory below.</p>
+        <input id="geoEditId" type="hidden" value="">
+        <div class="form-grid">
+          <div><label>Office Name</label><input id="geoName" value="Main Office"></div>
+          <div><label>Latitude</label><input id="geoLat" type="number" step="any" placeholder="e.g. 24.95"></div>
+          <div><label>Longitude</label><input id="geoLon" type="number" step="any" placeholder="e.g. 84.01"></div>
+          <div><label>Radius (metres)</label><input id="geoRadius" type="number" min="20" max="2000" value="100"></div>
+          <div class="form-actions"><button class="primary" id="geoSaveButton" type="button" onclick="saveLocalGeofence(this)">Save Office Geofence</button><button class="secondary hidden" id="geoCancelEdit" type="button" onclick="cancelGeofenceEdit()">Cancel Edit</button></div>
+        </div>
+        <div class="table-wrap" style="margin-top:14px"><table id="geofenceOfficeTable"></table></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Employee Directory</h3>
+          <div class="employee-directory-filters">
+            <div class="directory-filter-field">
+              <label for="employeeLocationFilter">Center Location</label>
+              <select id="employeeLocationFilter" onchange="renderEmployeeDirectory()">
+                <option value="ALL">All Center Locations</option>
+              </select>
+            </div>
+            <div class="directory-filter-field directory-search-field">
+              <label for="employeeDirectorySearch">Search Employee</label>
+              <div class="directory-search-wrap"><span aria-hidden="true">⌕</span><input id="employeeDirectorySearch" type="search" placeholder="Enter employee name or ID…" oninput="renderEmployeeDirectory()"><button type="button" class="directory-clear" onclick="clearEmployeeDirectorySearch()" title="Clear search">×</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="employeeTable"></table></div>
+      </div>
+    </div>
+
+    <!-- ADMIN EMPLOYEE ATTENDANCE REPORT -->
+    <div id="section-employeeAttendance" class="section">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Employee Attendance</h3>
+          <span class="muted">Salary cycle: 26th to 25th · Individual employee details available</span>
+        </div>
+        <div class="attendance-filters">
+          <div>
+            <label for="attendanceLocation">Location</label>
+            <select id="attendanceLocation" onchange="scheduleEmployeeAttendanceReport()">
+              <option value="ALL">All Locations</option>
+            </select>
+          </div>
+          <div>
+            <label for="attendanceMonth">Salary Cycle Month</label>
+            <select id="attendanceMonth" onchange="scheduleEmployeeAttendanceReport()">
+              <option value="">Loading months...</option>
+            </select>
+          </div>
+          <div>
+            <label for="attendanceEmployee">Employee (ID / Name)</label>
+            <select id="attendanceEmployee" onchange="scheduleEmployeeAttendanceReport()">
+              <option value="ALL">All Employees</option>
+            </select>
+          </div>
+          <div><label for="attendanceFromDate">From Date</label><input id="attendanceFromDate" type="date" onchange="scheduleEmployeeAttendanceReport()"></div>
+          <div><label for="attendanceToDate">To Date</label><input id="attendanceToDate" type="date" onchange="scheduleEmployeeAttendanceReport()"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Attendance Update</h3><span class="muted">Admin can add or replace the selected employee’s manual IN / OUT punch.</span></div>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="attendanceUpdateEmployee"><option value="">Select Employee</option></select></div>
+          <div><label>Attendance Date</label><input id="attendanceUpdateDate" type="date"></div>
+          <div><label>In Time</label><input id="attendanceUpdateIn" type="time"></div>
+          <div><label>Out Time</label><input id="attendanceUpdateOut" type="time"></div>
+          <div class="full"><label>Remarks</label><input id="attendanceUpdateRemarks" placeholder="Reason for attendance update"></div>
+          <div class="full"><button class="primary" type="button" onclick="saveAdminAttendanceUpdate(this)">Save Attendance Update</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="attendance-toolbar">
+          <div>
+            <h3>Attendance Summary</h3>
+            <div id="attendanceReportMeta" class="report-meta">Select salary cycle, location and employee.</div>
+          </div>
+          <button class="export-btn" onclick="exportEmployeeAttendance()">↓ Export CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table id="employeeAttendanceTable" class="report-table"></table>
+        </div>
+      </div>
+      <div class="panel" id="attendanceDailyPanel" style="display:none">
+        <div class="panel-head"><h3 id="attendanceDailyTitle">Employee Daily Attendance</h3><span class="muted">Select a particular employee above to view daily records.</span></div>
+        <div class="table-wrap"><table id="attendanceDailyTable" class="report-table"></table></div>
+      </div>
+    </div>
+
+    <!-- ADMIN LEAVES -->
+    <div id="section-leaves" class="section">
+      <div class="panel">
+        <h3>Leave Applications</h3>
+        <div class="table-wrap"><table id="adminLeaves"></table></div>
+      </div>
+    </div>
+
+    <!-- ADMIN OPENING LEAVE BALANCE -->
+    <div id="section-adminLeaveBalance" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Opening Leave Balance</h3><button class="secondary" type="button" onclick="downloadLeaveBalanceSample()">Download Sample Excel</button></div>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="leaveBalanceEmployee"><option value="">Select Employee</option></select></div>
+          <div><label>Leave Type</label><select id="leaveBalanceType"><option>Earned Leave</option><option>Comp-Off</option></select></div>
+          <div><label>Opening Balance (Days)</label><input id="leaveBalanceOpening" type="number" min="0" step="0.5" value="0"></div>
+          <div><label>Effective From</label><input id="leaveBalanceEffective" type="date"></div>
+          <div class="full"><button class="primary" type="button" onclick="saveOpeningLeaveBalance(this)">Save Opening Balance</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Bulk Update Opening Leave Balance</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" type="button" onclick="downloadLeaveBalanceSample()">Download Sample Excel</button><button class="secondary" type="button" onclick="downloadLeaveBalanceCsvSample()">Download Sample CSV</button></div></div>
+        <p class="muted">Excel/CSV columns: Employee ID, Leave Type, Opening Balance, Effective From. Download the sample first.</p>
+        <div class="form-grid"><div class="full"><input id="leaveBalanceFile" type="file" accept=".xlsx,.xls,.csv"></div><div class="full"><button class="secondary" type="button" onclick="uploadOpeningLeaveBalances(this)">Upload & Update Bulk Balances</button><span id="leaveBalanceUploadInfo" class="muted"></span></div></div>
+      </div>
+      <div class="panel"><h3>Current Opening Leave Balances</h3><div class="table-wrap"><table id="adminLeaveBalanceTable"></table></div></div>
+      <div class="panel">
+        <div class="panel-head"><h3>Upload Attendance to Database</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="secondary" type="button" onclick="downloadAttendanceSampleExcel()">Download Sample Excel</button><button class="secondary" type="button" onclick="downloadAttendanceSampleCsv()">Download Sample CSV</button></div></div>
+        <p class="muted">Upload Excel/CSV directly into PostgreSQL. Only 4 columns are used: Date, Employee Code, In Time and Out Time. Every other column is ignored. Employee Code must already exist and be active in Employee Master. Date supports DD-MM-YYYY and YYYY-MM-DD.</p>
+        <div class="form-grid"><div class="full"><label>Attendance Excel / CSV</label><input id="attendanceUploadFile" type="file" accept=".xlsx,.xls,.csv"></div><div class="full"><button class="primary" type="button" onclick="uploadAttendanceFile(this)">Upload Attendance to Database</button> <span id="attendanceUploadInfo" class="muted"></span></div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Attendance Freeze Control</h3><button class="secondary" type="button" onclick="loadAttendanceFreezeAdmin()">↻ Refresh</button></div>
+        <p class="muted">Frozen employees cannot submit attendance correction or leave requests. Tick the checkbox beside each employee; no Ctrl/Cmd selection is needed.</p>
+        <div class="form-grid"><div class="full" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="attendanceFreezeSelectAll" onchange="toggleAllFreezeCheckboxes(this.checked)"> Select All Employees</label></div>
+          <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="primary" type="button" onclick="saveAttendanceFreeze(true,false,this)">Freeze Checked</button><button class="secondary" type="button" onclick="saveAttendanceFreeze(false,false,this)">Unfreeze Checked</button><button class="danger" type="button" onclick="saveAttendanceFreeze(true,true,this)">Freeze All Employees</button><button class="secondary" type="button" onclick="saveAttendanceFreeze(false,true,this)">Unfreeze All Employees</button></div>
+        </div><div id="attendanceFreezeInfo" class="muted"></div><div class="table-wrap"><table id="attendanceFreezeTable"></table></div>
+      </div>
+    </div>
+
+
+    <!-- ADMIN WEEKLY OFF CONFIGURATION -->
+    <div id="section-weekOffAdmin" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Weekly-Off Configuration</h3><button class="secondary" type="button" onclick="loadWeekOffAdmin()">↻ Refresh</button></div>
+        <p class="muted">Set the employee's weekly-off day and the date from which this rule becomes effective. Previous dates keep their earlier weekly-off rule. Comp-Off is counted only for a worked weekly-off date on or after its effective date.</p>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="weekOffEmployee"><option value="">Select Employee</option></select></div>
+          <div><label>Weekly-Off Day</label><select id="weekOffDay"><option value="">Select Day</option><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select></div>
+          <div><label>Effective From</label><input id="weekOffEffective" type="date"></div>
+          <div class="full"><button class="primary" type="button" onclick="saveWeekOffConfig(this)">Save Weekly-Off</button> <button class="secondary" type="button" onclick="processWeekOffCompOff(this)">Generate Pending Comp-Off</button></div>
+        </div>
+        <div id="weekOffInfo" class="muted"></div>
+      </div>
+      <div class="panel"><h3>Weekly-Off History</h3><div class="table-wrap"><table id="weekOffAdminTable"></table></div></div>
+    </div>
+
+    <!-- ADMIN CORRECTIONS -->
+    <div id="section-corrections" class="section">
+      <div class="panel">
+        <h3>Attendance Corrections</h3>
+        <div class="table-wrap"><table id="adminCorrections"></table></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/local-bridge.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+let TOKEN='';
+let ROLE='';
+let DATA=null;
+let lookupTimer=null;
+let busy=false;
+let ATTENDANCE_REPORT=null;
+let attendanceReportLoading=false;
+
+const $=id=>document.getElementById(id);
+
+function escapeHTML(v){
+  return String(v??'').replace(/[&<>"']/g,c=>({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
+}
+
+function loading(show,message='Please wait...'){
+  $('loaderText').textContent=message;
+  $('loader').classList.toggle('hidden',!show);
+}
+
+function toast(message,type='success'){
+  const t=$('toast');
+  t.textContent=message;
+  t.className='toast '+type;
+  clearTimeout(toast.timer);
+  toast.timer=setTimeout(()=>t.classList.add('hidden'),4000);
+}
+
+function withLoading(message,fn){
+  if(busy)return;
+  busy=true;
+  loading(true,message);
+  return Promise.resolve().then(fn).finally(()=>{
+    busy=false;
+    loading(false);
+  });
+}
+
+function call(action,payload={}){
+  return new Promise((resolve,reject)=>{
+    google.script.run
+      .withSuccessHandler(r=>{
+        if(!r || r.success!==true){
+          reject(new Error(r?.error || 'Unknown server error'));
+          return;
+        }
+        resolve(r.data);
+      })
+      .withFailureHandler(e=>{
+        reject(new Error(e?.message || String(e)));
+      })
+      .api(action,payload);
+  });
+}
+
+function togglePassword(id,btn){
+  const el=$(id);
+  const show=el.type==='password';
+  el.type=show?'text':'password';
+  btn.textContent=show?'Hide':'Show';
+}
+
+function lookupEmployee(){
+  clearTimeout(lookupTimer);
+  const code=$('username').value.trim();
+  const box=$('employeePreview');
+
+  if(!code){
+    box.classList.add('hidden');
+    return;
+  }
+
+  lookupTimer=setTimeout(()=>{
+    google.script.run
+      .withSuccessHandler(r=>{
+        if($('username').value.trim()!==code)return;
+        if(r && r.success && r.data.found){
+          box.innerHTML='<strong>'+escapeHTML(r.data.name)+'</strong><br>'+
+            escapeHTML(r.data.location)+' · '+escapeHTML(r.data.designation);
+          box.classList.remove('hidden');
+        }else{
+          box.textContent='Employee ID not found';
+          box.classList.remove('hidden');
+        }
+      })
+      .withFailureHandler(()=>{
+        box.classList.add('hidden');
+      })
+      .api('employeeLookup',{code});
+  },350);
+}
+
+function showForgot(){
+  $('loginBox').classList.add('hidden');
+  $('forgotBox').classList.remove('hidden');
+  $('forgotUser').value=$('username').value.trim();
+}
+
+function showLogin(){
+  $('forgotBox').classList.add('hidden');
+  $('loginBox').classList.remove('hidden');
+}
+
+async function doLogin(btn){
+  if(btn.disabled)return;
+
+  await withLoading('Verifying login...',async()=>{
+    const username=$('username').value.trim();
+    const password=$('password').value;
+    if(!username || !password)throw Error('Enter your ID and password.');
+
+    const r=await call('login',{username,password});
+    TOKEN=r.token;
+    ROLE=r.role;
+
+    sessionStorage.setItem('HRMS_TOKEN',TOKEN);
+    sessionStorage.setItem('HRMS_ROLE',ROLE);
+
+    $('loginPage').classList.add('hidden');
+    $('appPage').classList.remove('hidden');
+
+    $('employeeNav').classList.toggle('hidden',ROLE==='ADMIN');
+    $('adminNav').classList.toggle('hidden',ROLE!=='ADMIN');
+
+    await refresh(false);
+    toast('Welcome to Bright Future HRMS!');
+  }).catch(e=>toast(e.message,'error'));
+}
+
+async function doLogout(){
+  try{
+    loading(true,'Signing out...');
+    if(TOKEN)await call('logout',{token:TOKEN});
+  }catch(e){}
+  finally{
+    loading(false);
+    TOKEN='';
+    ROLE='';
+    DATA=null;
+    sessionStorage.clear();
+    $('appPage').classList.add('hidden');
+    $('loginPage').classList.remove('hidden');
+    showLogin();
+  }
+}
+
+async function requestOTP(btn){
+  await withLoading('Generating OTP...',async()=>{
+    const username=$('forgotUser').value.trim();
+    if(!username)throw Error('Enter Employee ID');
+    const r=await call('requestOTP',{username});
+    toast(r.message);
+  }).catch(e=>toast(e.message,'error'));
+}
+
+async function resetPassword(btn){
+  await withLoading('Resetting password...',async()=>{
+    const username=$('forgotUser').value.trim();
+    const otp=$('otp').value.trim();
+    const newPassword=$('newPass').value;
+    const confirmPassword=$('confirmPass').value;
+
+    await call('resetPassword',{
+      username,otp,newPassword,confirmPassword
+    });
+
+    $('otp').value='';
+    $('newPass').value='';
+    $('confirmPass').value='';
+    showLogin();
+    toast('Password updated successfully.');
+  }).catch(e=>toast(e.message,'error'));
+}
+
+function toggleSidebar(){
+  document.body.classList.toggle('menu-open');
+  const b=$('mobileMenuButton');
+  const open=document.body.classList.contains('menu-open');
+  b.classList.toggle('open',open);
+  b.setAttribute('aria-expanded',open?'true':'false');
+  b.setAttribute('aria-label',open?'Close menu':'Open menu');
+}
+function closeSidebar(){
+  document.body.classList.remove('menu-open');
+  const b=$('mobileMenuButton');
+  if(b){b.classList.remove('open');b.setAttribute('aria-expanded','false');b.setAttribute('aria-label','Open menu');}
+}
+function openPasswordModal(){
+  closeSidebar();
+  $('passwordModal').classList.remove('hidden');
+  $('profileCurrentPassword').focus();
+}
+function closePasswordModal(){
+  $('passwordModal').classList.add('hidden');
+  ['profileCurrentPassword','profileNewPassword','profileConfirmPassword'].forEach(id=>{$(id).value='';$(id).type='password';});
+}
+async function submitProfilePassword(btn){
+  const oldPassword=$('profileCurrentPassword').value;
+  const newPassword=$('profileNewPassword').value;
+  const confirmPassword=$('profileConfirmPassword').value;
+  if(!oldPassword||!newPassword||!confirmPassword){toast('Please fill all password fields.','error');return;}
+  if(newPassword.length<8){toast('New password must be at least 8 characters.','error');return;}
+  if(newPassword!==confirmPassword){toast('New password and confirmation do not match.','error');return;}
+  if(oldPassword===newPassword){toast('New password must be different from current password.','error');return;}
+  try{
+    await withLoading('Updating password...',async()=>{
+      await call('changePassword',{token:TOKEN,oldPassword,newPassword});
+      closePasswordModal();
+      toast('Password updated successfully. You can now login with the new password.','success');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+function showSection(name,btn){
+  document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+  $('section-'+name).classList.add('active');
+
+  document.querySelectorAll('.nav').forEach(x=>x.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+
+  const titles={
+    dashboard:'Dashboard',attendance:'My Attendance',
+    correction:'Attendance Correction',leave:'Apply Leave',
+    balance:'Leave Balance',employees:'Employee Directory',
+    leaves:'Leave Applications',adminLeaveBalance:'Opening Leave Balance',weekOffAdmin:'Weekly-Off Setup',corrections:'Correction Requests',
+    notifications:'Notifications',employeeAttendance:'Employee Attendance',mySalary:'My Salary Slips',salaryAdmin:'Salary Management'
+  };
+
+  $('pageTitle').textContent=titles[name]||name;
+  closeSidebar();
+  closeNotifications();
+  if(name==='employeeAttendance' && ROLE==='ADMIN'){loadEmployeeAttendanceReport();loadAttendanceFreezeAdmin();}
+  if(name==='adminLeaveBalance' && ROLE==='ADMIN') loadAdminLeaveBalances();
+  if(name==='weekOffAdmin' && ROLE==='ADMIN') loadWeekOffAdmin();
+  if(name==='salaryAdmin' && ROLE==='ADMIN') loadSalaryAdmin();
+  if(name==='mySalary' && ROLE==='EMPLOYEE') loadSalarySlips();
+}
+
+function table(id,headers,data){
+  const el=$(id);
+  headers=Array.isArray(headers)?headers:[];
+  data=Array.isArray(data)?data:[];
+  let html='<thead><tr>'+headers.map(x=>'<th>'+escapeHTML(x)+'</th>').join('')+'</tr></thead><tbody>';
+
+  if(!data.length){
+    html+='<tr><td class="empty" colspan="'+headers.length+'">No records found</td></tr>';
+  }else{
+    data.forEach(row=>{
+      html+='<tr>'+row.map(x=>'<td>'+String(x??'-')+'</td>').join('')+'</tr>';
+    });
+  }
+
+  el.innerHTML=html+'</tbody>';
+}
+
+function isPendingStatus(s){
+  return String(s || '').trim().toUpperCase() === 'PENDING';
+}
+
+function isApprovedStatus(s){
+  return String(s || '').trim().toUpperCase() === 'APPROVED';
+}
+
+function badge(s){
+  return '<span class="badge '+escapeHTML(String(s).replace(/\s/g,'.'))+'">'+escapeHTML(s)+'</span>';
+}
+
+function stat(title,value,note=''){
+  return '<div class="card"><div class="card-label">'+escapeHTML(title)+'</div>'+
+    '<div class="card-number">'+escapeHTML(value)+'</div>'+
+    '<div class="card-note">'+escapeHTML(note)+'</div></div>';
+}
+
+function fmt(v){
+  if(!v)return '-';
+  if(/^\d{4}-\d{2}-\d{2}$/.test(String(v))){
+    const p=v.split('-');
+    return p[2]+'/'+p[1]+'/'+p[0];
+  }
+  const d=new Date(v);
+  if(isNaN(d.getTime()))return escapeHTML(v);
+  return d.toLocaleDateString('en-IN');
+}
+
+function employeeRequestAction(type,id,status){
+  if(String(status||'').toUpperCase()!=='PENDING') return '—';
+  return '<button class="danger" onclick="revokeMyRequest(\''+type+'\',\''+escapeHTML(id)+'\',this)">Revoke</button>';
+}
+
+async function revokeMyRequest(type,id,btn){
+  if(btn && btn.disabled) return;
+  const confirmed=confirm('Are you sure you want to revoke this pending request? This action cannot be undone.');
+  if(!confirmed) return;
+  try{
+    await withLoading('Revoking request...',async()=>{
+      await call('revokeRequest',{token:TOKEN,type:type,id:id});
+      await refresh(false);
+      toast('Request revoked successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+function getIndiaTodayKey(){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const get=t=>parts.find(x=>x.type===t)?.value||'';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+let PUNCH_DAY_KEY='';
+function updatePunchButtonState(){
+  if(ROLE!=='EMPLOYEE'||!DATA)return;
+  const indiaDay=getIndiaTodayKey();
+  if(PUNCH_DAY_KEY && PUNCH_DAY_KEY!==indiaDay){
+    PUNCH_DAY_KEY=indiaDay;
+    DATA.todayPunchState=null;
+    DATA.todayDate=indiaDay;
+    refresh(false).catch(()=>{});
+    return;
+  }
+  PUNCH_DAY_KEY=indiaDay;
+  const state=String(DATA.todayPunchState||'').toUpperCase();
+  const checkedIn=state==='IN';
+  const checkIn=$('checkInButton'),checkOut=$('checkOutButton');
+  if(checkIn){checkIn.disabled=checkedIn;checkIn.title=checkedIn?'Check-Out first to enable the next Check-In':'Check-In is available';}
+  if(checkOut){checkOut.disabled=!checkedIn;checkOut.title=checkedIn?'Check-Out is available':'Check-In first to enable Check-Out';}
+  if($('geoPunchStatus'))$('geoPunchStatus').textContent=checkedIn?'You are checked in. Check-Out is now available.':state==='OUT'?'You checked out. You can Check-In again.':'Check-In is available. Check-Out will unlock after Check-In.';
+}
+
+async function punchLocalAttendance(punchType,btn){
+  if(!navigator.geolocation){toast('This browser does not support GPS location.','error');return;}
+  $('geoPunchStatus').textContent='Getting your current location...';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try{const r=await call('geofencePunch',{token:TOKEN,punchType,latitude:pos.coords.latitude,longitude:pos.coords.longitude,accuracy:pos.coords.accuracy});PUNCH_DAY_KEY=getIndiaTodayKey();DATA.todayDate=PUNCH_DAY_KEY;DATA.todayPunchState=punchType;$('geoPunchStatus').textContent=punchType+' recorded successfully. Distance from office: '+r.distanceM+' metres.';updatePunchButtonState();toast(punchType+' recorded successfully.');await refresh(false);}
+    catch(e){$('geoPunchStatus').textContent=e.message;toast(e.message,'error');}
+  },err=>{const msg=err.code===1?'Location permission denied. Please allow location access.':err.message||'Unable to get location.';$('geoPunchStatus').textContent=msg;toast(msg,'error');},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+
+async function createLocalEmployee(btn){
+  const code=$('newEmpCode').value.trim(),name=$('newEmpName').value.trim();
+  if(!code||!name){toast('Employee Code and Name are required.','error');return;}
+  try{await withLoading('Creating employee...',async()=>{await call('addEmployee',{token:TOKEN,code,name,location:$('newEmpLocation').value.trim(),designation:$('newEmpDesignation').value.trim(),password:$('newEmpPassword').value||'ChangeMe@123'});$('newEmpCode').value='';$('newEmpName').value='';$('newEmpLocation').value='';$('newEmpDesignation').value='';$('newEmpPassword').value='';await refresh(false);toast('Employee created successfully.');});}catch(e){toast(e.message,'error');}
+}
+async function saveLocalGeofence(btn){
+  const id=Number($('geoEditId').value||0);
+  const latitude=Number($('geoLat').value),longitude=Number($('geoLon').value),radiusM=Number($('geoRadius').value);
+  const name=$('geoName').value.trim();
+  if(!name){toast('Enter office name.','error');return;}
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude < -90||latitude>90||longitude < -180||longitude>180){toast('Enter valid office latitude and longitude.','error');return;}
+  if(!Number.isFinite(radiusM)||radiusM<1){toast('Enter a valid radius.','error');return;}
+  try{
+    await withLoading(id?'Updating office geofence...':'Saving office geofence...',async()=>{
+      await call(id?'geofenceUpdate':'geofenceSave',{token:TOKEN,id,name,latitude,longitude,radiusM});
+      cancelGeofenceEdit();
+      await refresh(false);
+      toast(id?'Office geofence updated successfully.':'Office location saved successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+function editGeofenceOffice(id){
+  const office=(DATA?.geofences||[]).find(g=>Number(g.id)===Number(id));
+  if(!office){toast('Office location not found.','error');return;}
+  $('geoEditId').value=office.id;
+  $('geoName').value=office.name||'';
+  $('geoLat').value=office.latitude;
+  $('geoLon').value=office.longitude;
+  $('geoRadius').value=office.radiusM;
+  $('geoSaveButton').textContent='Update Office Geofence';
+  $('geoCancelEdit').classList.remove('hidden');
+  $('geoName').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function cancelGeofenceEdit(){
+  $('geoEditId').value='';$('geoName').value='';$('geoLat').value='';$('geoLon').value='';$('geoRadius').value='100';
+  $('geoSaveButton').textContent='Save Office Geofence';
+  $('geoCancelEdit').classList.add('hidden');
+}
+
+async function deleteGeofenceOffice(id){
+  const office=(DATA?.geofences||[]).find(g=>Number(g.id)===Number(id));
+  if(!office)return;
+  if(!confirm('Delete office geofence "'+office.name+'"? Employee permissions for this office will also be removed.'))return;
+  try{
+    await withLoading('Deleting office geofence...',async()=>{
+      await call('geofenceDelete',{token:TOKEN,id:Number(id)});
+      await refresh(false);
+      toast('Office geofence deleted.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function setEmployeeGeofencePermission(employeeCode,locationId,approved,selectEl){
+  if(!employeeCode||!locationId){toast('Select an office location first.','error');return;}
+  try{
+    await withLoading('Updating employee office permission...',async()=>{
+      await call('geofencePermission',{token:TOKEN,employeeCode,geofenceLocationId:Number(locationId),approved});
+      const existing=(DATA.geofencePermissions||[]).find(x=>String(x.employeeCode)===String(employeeCode)&&Number(x.locationId)===Number(locationId));
+      if(existing)existing.approved=approved;
+      else DATA.geofencePermissions.push({employeeCode,locationId:Number(locationId),approved});
+      if(selectEl)selectEl.value='';
+      renderEmployeeDirectory();
+      toast(approved?'Office attendance permission granted.':'Office attendance permission revoked.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function revokeAllEmployeeGeofenceAccess(employeeCode){
+  if(!confirm('Revoke all office geofence access for '+employeeCode+'?'))return;
+  try{
+    await withLoading('Revoking all office access...',async()=>{
+      await call('geofencePermission',{token:TOKEN,employeeCode,approved:false});
+      (DATA.geofencePermissions||[]).forEach(p=>{if(String(p.employeeCode)===String(employeeCode))p.approved=false;});
+      renderEmployeeDirectory();
+      toast('All office access revoked for '+employeeCode+'.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+function renderGeofenceOfficeTable(){
+  const offices=DATA?.geofences||[];
+  const headers=['Office','Latitude','Longitude','Radius','Status','Action'];
+  const rows=offices.map(g=>[
+    escapeHTML(g.name),escapeHTML(g.latitude),escapeHTML(g.longitude),escapeHTML(g.radiusM)+' m',
+    String(g.active).toLowerCase()==='false'?'Inactive':'Active',
+    '<div class="admin-actions"><button class="secondary" type="button" onclick="editGeofenceOffice('+Number(g.id)+')">Edit</button><button class="danger" type="button" onclick="deleteGeofenceOffice('+Number(g.id)+')">Delete</button></div>'
+  ]);
+  table('geofenceOfficeTable',headers,rows);
+  table('dashboardGeofenceOfficeTable',headers,rows);
+}
+
+function renderEmployeeDirectory(){
+  const el=$('employeeTable');
+  const allEmployees=[...(DATA?.employees||[])].filter(x=>String(x.code||'').trim()&&String(x.name||'').trim()).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  const locations=[...new Set(allEmployees.map(x=>String(x.location||'').trim()).filter(Boolean))].sort();
+  const filter=$('employeeLocationFilter');
+  if(filter){const previous=filter.value||'ALL';filter.innerHTML='<option value="ALL">All Center Locations</option>'+locations.map(v=>'<option value="'+escapeHTML(v)+'">'+escapeHTML(v)+'</option>').join('');filter.value=locations.includes(previous)?previous:'ALL';}
+  const selectedLocation=filter?.value||'ALL';
+  const search=String($('employeeDirectorySearch')?.value||'').trim().toLowerCase();
+  const employees=allEmployees.filter(x=>
+    (selectedLocation==='ALL'||String(x.location||'').trim()===selectedLocation) &&
+    (!search||String(x.name||'').toLowerCase().includes(search)||String(x.code||'').toLowerCase().includes(search))
+  );
+  const offices=DATA?.geofences||[],permissions=DATA?.geofencePermissions||[];
+  let out='<thead><tr><th>SN</th><th>Employee ID</th><th>Employee Name</th><th>Center Location</th><th>Designation</th><th>Weekly Off</th><th>Status</th><th>Office Geofence Access</th><th>Grant / Revoke</th></tr></thead><tbody>';
+  if(!employees.length)out+='<tr><td colspan="9" class="empty">No employees found for this location.</td></tr>'; 
+  employees.forEach((x,i)=>{
+    const loc=String(x.location||'').trim(),status=String(x.active||'NO').toUpperCase()==='YES'?'YES':'NO';
+    const statusControl=`<select class="employee-inline-select status-select" onchange="updateEmployeeField('${escapeHTML(x.code)}', 'Active', this.value)"><option value="YES" ${status==='YES'?'selected':''}>YES · Active</option><option value="NO" ${status==='NO'?'selected':''}>NO · Inactive</option></select>`;
+    const allowed=permissions.filter(p=>String(p.employeeCode)===String(x.code)&&p.approved).map(p=>{const g=offices.find(o=>Number(o.id)===Number(p.locationId));return g?g.name:null;}).filter(Boolean);
+    const access=allowed.length?allowed.map(escapeHTML).join(', '):'<span class="muted">No office access</span>';
+    const officeOptions=offices.filter(g=>String(g.active).toLowerCase()!=='false').map(g=>'<option value="'+Number(g.id)+'">'+escapeHTML(g.name)+'</option>').join('');
+    const selectId=`geoOffice_${i}`;
+    const permissionControl=offices.length?`<select class="employee-inline-select" id="${selectId}"><option value="">Select Office to Grant</option>${officeOptions}</select> <button class="secondary" type="button" onclick='setEmployeeGeofencePermission(${JSON.stringify(x.code)},document.getElementById("${selectId}").value,true,document.getElementById("${selectId}"))'>Grant</button> <button class="danger" type="button" onclick='revokeAllEmployeeGeofenceAccess(${JSON.stringify(x.code)})'>Revoke All</button>`:`<span class="muted">Add office first</span>`;
+    out+='<tr><td>'+(i+1)+'</td><td>'+escapeHTML(x.code)+'</td><td>'+escapeHTML(x.name)+'</td><td>'+(loc?escapeHTML(loc):'<span class="muted">Not assigned</span>')+'</td><td>'+escapeHTML(x.designation||'-')+'</td><td>'+escapeHTML(x.weekOffDay||'Not Set')+'</td><td>'+statusControl+'</td><td>'+access+'</td><td>'+permissionControl+'</td></tr>';
+  });
+  el.innerHTML=out+'</tbody>';
+}
+
+let activeDayListType='';
+function openDayList(type){
+  activeDayListType=type;
+  const isWeekOff=type==='WEEKOFF',isAttendance=type==='ATTENDANCE';
+  $('dayListTitle').textContent=isAttendance?'Today’s Attendance':(isWeekOff?'Employees on Week-Off Today':'Employees on Leave Today');
+  const filterWrap=$('todayAttendanceFilters');
+  filterWrap.style.display=isAttendance?'grid':'none';
+  if(isAttendance){
+    const locations=[...new Set((DATA?.todayAttendance||[]).map(x=>String(x.location||'').trim()).filter(Boolean))].sort();
+    $('todayAttendanceLocation').innerHTML='<option value="ALL">All Locations</option>'+locations.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join('');
+    $('todayAttendanceSearch').value='';
+    renderTodayAttendancePopup();
+  }else{
+    const rows=isWeekOff?(DATA?.todayWeekOffs||[]):(DATA?.todayLeaves||[]);
+    $('dayListContent').innerHTML=rows.length?rows.map(x=>'<div class="day-list-row"><div><strong>'+escapeHTML(x.name)+'</strong><small>'+escapeHTML(x.code)+' · '+escapeHTML(x.location||x.type||'')+'</small></div><span>'+escapeHTML(isWeekOff?(x.weekOffDay||x.week_off_day||''):(x.type||''))+'</span></div>').join(''):'<div class="empty">No employees in this category today.</div>';
+  }
+  $('dayListModal').classList.add('open');
+}
+function renderTodayAttendancePopup(){
+  const rows=DATA?.todayAttendance||[],loc=$('todayAttendanceLocation').value||'ALL',search=String($('todayAttendanceSearch').value||'').trim().toLowerCase();
+  const filtered=rows.filter(x=>(loc==='ALL'||String(x.location||'').trim()===loc)&&(!search||String(x.name||'').toLowerCase().includes(search)||String(x.code||'').toLowerCase().includes(search)));
+  $('dayListContent').innerHTML=filtered.length?filtered.map(x=>{const punch=String(x.punchType||'').toUpperCase(),color=punch==='IN'?'#13865c':'#b36a12';return '<div class="attendance-punch-row"><div><strong>'+escapeHTML(x.name)+' · '+escapeHTML(x.code)+'</strong><small>'+escapeHTML(x.location||'Location not set')+' · '+escapeHTML(x.source||'Attendance')+'</small></div><div class="attendance-punch-meta"><span style="color:'+color+'">'+escapeHTML(punch==='IN'?'CHECK-IN':punch==='OUT'?'CHECK-OUT':punch)+'</span><small>'+escapeHTML(x.time||'-')+'</small></div></div>';}).join(''):'<div class="empty">No matching attendance records.</div>';
+}
+function clearEmployeeDirectorySearch(){const input=$('employeeDirectorySearch');if(input){input.value='';input.focus();renderEmployeeDirectory();}}
+function closeDayListModal(){$('dayListModal').classList.remove('open');}
+
+async function updateEmployeeField(employeeCode,field,value){
+  try{
+    loading(true,field==='Active'?'Updating employee status…':'Updating center location…');
+    const result=await call('updateEmployeeMaster',{token:TOKEN,employeeCode,field,value});
+    const emp=DATA.employees.find(x=>String(x.code)===String(employeeCode));
+    if(emp){if(field==='Active')emp.active=result.value;else emp.location=result.value;}
+    if(field==='Active'){
+      DATA.totalEmployees=DATA.employees.filter(x=>String(x.code||'').trim()&&String(x.name||'').trim()&&String(x.active).toUpperCase()==='YES').length;
+      toast(value==='YES'?'Employee activated successfully.':'Employee marked inactive. Login access has been disabled.');
+    }else toast('Center location updated successfully.');
+    renderEmployeeDirectory();
+    if(ROLE==='ADMIN') $('stats').innerHTML=stat('Total Employees',DATA.totalEmployees,'Active employees')+$('stats').innerHTML.split('</div>').slice(1).join('</div>');
+  }catch(e){toast(e.message,'error');if(DATA)renderEmployeeDirectory();}
+  finally{loading(false);}
+}
+
+function render(){
+  if(!DATA)return;
+
+  if(ROLE==='ADMIN'){
+    $('employeeMonthFilterWrap').classList.add('hidden');
+    $('adminGeofenceDashboardPanel').classList.remove('hidden');
+    $('welcome').textContent='Administrator Control Center';
+    $('avatar').textContent='A';
+    $('notificationWrap').classList.remove('hidden');
+
+    const pendingLeaves=DATA.leaves.filter(x=>isPendingStatus(x.status)).length;
+    const pendingCorrections=DATA.corrections.filter(x=>isPendingStatus(x.status)).length;
+    const weekOffs=DATA.todayWeekOffs||[],todayLeaves=DATA.todayLeaves||[];
+    $('stats').innerHTML=
+      stat('Total Employees',DATA.totalEmployees,'Active employees')+
+      stat('Pending Leaves',pendingLeaves,'Awaiting approval')+
+      stat('Pending Corrections',pendingCorrections,'Awaiting approval')+
+      '<button class="card stat-click" type="button" onclick="openDayList(\'WEEKOFF\')"><div class="card-label">Today · Week-Off</div><div class="card-number">'+weekOffs.length+'</div><div class="card-note">Click to view employees</div></button>'+
+      '<button class="card stat-click" type="button" onclick="openDayList(\'LEAVE\')"><div class="card-label">Today · On Leave</div><div class="card-number">'+todayLeaves.length+'</div><div class="card-note">Click to view employees</div></button>'+
+      '<button class="card stat-click" type="button" onclick="openDayList(\'ATTENDANCE\')"><div class="card-label">Today · Attendance</div><div class="card-number">'+Number(DATA.todayAttendanceEmployees||0)+'</div><div class="card-note">Click to view all punches</div></button>';
+    $('todayDayCards').classList.add('hidden');
+
+    table('recentTable',['Module','Pending Requests'],[
+      ['Leave Applications',pendingLeaves],
+      ['Attendance Corrections',pendingCorrections]
+    ]);
+
+    renderGeofenceOfficeTable();
+    renderEmployeeDirectory();
+
+    table('adminLeaves',
+      ['Employee ID','Employee','From','To','Type','Reason','Status','Review Remarks','Action'],
+      DATA.leaves.map(x=>[
+        escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.from),
+        escapeHTML(x.to),escapeHTML(x.type),escapeHTML(x.reason),
+        badge(x.status),'<span class=\"remarks-cell\">'+escapeHTML(x.remarks||'-')+'</span>',isPendingStatus(x.status)?reviewButtons('LEAVE',x.id):'-'
+      ])
+    );
+
+    table('adminCorrections',
+      ['Employee ID','Employee','Date','In','Out','Reason','Status','Review Remarks','Action'],
+      DATA.corrections.map(x=>[
+        escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.date),
+        escapeHTML(x.inTime || '-'),escapeHTML(x.outTime || '-'),escapeHTML(x.reason),
+        badge(x.status),'<span class=\"remarks-cell\">'+escapeHTML(x.remarks||'-')+'</span>',isPendingStatus(x.status)?reviewButtons('CORRECTION',x.id):'-'
+      ])
+    );
+
+    renderNotificationDropdown();
+
+  }else{
+    $('adminGeofenceDashboardPanel').classList.add('hidden');
+    $('todayDayCards').classList.add('hidden');
+    $('notificationWrap').classList.remove('hidden');
+    $('welcome').textContent=(DATA.employeeName||'Employee')+' | Employee ID: '+DATA.employeeCode+' | Location: '+(DATA.location||'Not assigned')+' | Weekly Off: '+(DATA.weekOffDay||'Not Set');
+    $('avatar').textContent=(DATA.employeeName||'U').charAt(0).toUpperCase();
+    $('employeeWelcome').classList.remove('hidden');
+    $('employeeName').textContent='Welcome, '+DATA.employeeName;
+    $('employeeDetails').textContent=DATA.employeeCode+' · '+DATA.location+' · '+DATA.designation+' · Weekly Off: '+(DATA.weekOffDay||'Not Set')+(DATA.attendanceFrozen?' · ATTENDANCE FROZEN':'');
+    updatePunchButtonState();
+
+    const monthSelect=$('employeeMonthFilter');
+    const months=DATA.attendanceMonths||[];
+    monthSelect.innerHTML=months.map(m=>'<option value="'+escapeHTML(m)+'">'+escapeHTML(formatMonthDropdown(m))+'</option>').join('');
+    monthSelect.value=DATA.dashboardMonth||months[0]||'';
+    $('employeeMonthFilterAttendance').innerHTML=monthSelect.innerHTML;
+    $('employeeMonthFilterAttendance').value=monthSelect.value;
+    $('employeeMonthFilterWrap').classList.remove('hidden');
+
+    const approved=DATA.corrections.filter(x=>isApprovedStatus(x.status) && employeeSalaryCycleKey(x.dateKey)===monthSelect.value).length;
+    $('correctionLimit').textContent='Approved: '+approved+'/4 | Remaining: '+Math.max(0,4-approved);
+
+    table('myCorrections',
+      ['Date','In Time','Out Time','Reason','Status','Admin Remarks','Action'],
+      DATA.corrections.map(x=>[escapeHTML(x.date),escapeHTML(x.inTime || '-'),escapeHTML(x.outTime || '-'),escapeHTML(x.reason),badge(x.status),'<span class="remarks-cell">'+escapeHTML(x.remarks||'-')+'</span>',employeeRequestAction('CORRECTION',x.id,x.status)])
+    );
+    table('myLeaves',
+      ['From','To','Type','Reason','Status','Admin Remarks','Action'],
+      DATA.leaves.map(x=>[escapeHTML(x.fromDisplay),escapeHTML(x.toDisplay),escapeHTML(x.type),escapeHTML(x.reason),badge(x.status),'<span class="remarks-cell">'+escapeHTML(x.remarks||'-')+'</span>',employeeRequestAction('LEAVE',x.id,x.status)])
+    );
+    table('myCompOff',
+      ['Week Start','Week End','Credit','Used','Balance','Status'],
+      DATA.compoff.map(x=>[escapeHTML(x.weekStart),escapeHTML(x.weekEnd),escapeHTML(x.credit),escapeHTML(x.used),escapeHTML(x.balance),badge(x.status)])
+    );
+    renderLeaveBalances();
+    renderEmployeeDashboard();
+  }}
+
+
+
+function setEmployeeMonthFilter(month){
+  $('employeeMonthFilter').value=month;
+  $('employeeMonthFilterAttendance').value=month;
+  renderEmployeeDashboard();
+}
+
+function employeeSalaryCycleKey(dateKey){
+  const m=String(dateKey||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return '';
+  let y=Number(m[1]),mo=Number(m[2]);if(Number(m[3])>=26){mo++;if(mo>12){mo=1;y++;}}
+  return y+'-'+String(mo).padStart(2,'0');
+}
+function renderEmployeeDashboard(){
+  if(!DATA || ROLE!=='EMPLOYEE') return;
+  const month=$('employeeMonthFilter').value || DATA.dashboardMonth || '';
+  $('employeeMonthFilterAttendance').value=month;
+  const rows=(DATA.attendance||[]).filter(x=>employeeSalaryCycleKey(x.dateKey)===month);
+  const present=rows.filter(x=>x.status==='Present').length;
+  const absent=rows.filter(x=>x.status==='Absent').length;
+  const half=rows.filter(x=>x.status==='Half Day').length;
+  const leaveApproved=(DATA.leaves||[]).filter(x=>String(x.status||'').toLowerCase()==='approved').length;
+  const comp=(DATA.compoff||[]).reduce((a,x)=>a+Number(x.balance||0),0);
+  $('stats').innerHTML=
+    stat('Present',present,month)+
+    stat('Absent',absent,month)+
+    stat('Half Day',half,month)+
+    stat('Leave Approved',leaveApproved,'Approved leave day(s)')+
+    stat('Comp-Off',comp,'Available credits');
+
+  const punchText=x=>{const e=(x.punchEvents||[]).slice(-1)[0];return e?escapeHTML(e.type)+' · '+escapeHTML(e.time):'-';};
+  const tableRows=rows.map(x=>[
+    escapeHTML(x.date),escapeHTML(x.inTime),escapeHTML(x.outTime),
+    punchText(x),escapeHTML(x.hours),badge(x.status)
+  ]);
+  table('recentTable',['Date','First In','Last Out','Last Punch','Hours','Status'],tableRows.slice(0,10));
+  const attendanceRows=rows.map(x=>[
+    escapeHTML(x.date),escapeHTML(x.inTime),escapeHTML(x.outTime),punchText(x),
+    escapeHTML(x.hours),badge(x.status),
+    x.compOffGenerated?'<span class="comp-generated">✓ Comp-Off Generated</span>':'—',
+    attendanceQuickActions(x.dateKey)
+  ]);
+  table('attendanceTable',['Date','First In','Last Out','Last Punch','Working Hours','Status','Comp-Off','Quick Apply'],attendanceRows);
+  $('recentHeading').textContent='Attendance · '+month;
+  updatePunchButtonState();
+}
+
+function attendanceQuickActions(dateKey){
+  if(DATA?.attendanceFrozen)return '<span class="muted">Requests Frozen</span>';
+  const d=escapeHTML(dateKey);
+  return '<div class="quick-actions">'+
+    '<button class="secondary" onclick="quickAttendanceAction(\''+d+'\',\'CORRECTION\')">Correct</button>'+
+    '<button class="secondary" onclick="quickAttendanceAction(\''+d+'\',\'LEAVE\')">Leave</button>'+
+    '<button class="secondary" onclick="quickAttendanceAction(\''+d+'\',\'WEEKOFF\')">Week-Off</button>'+
+    '</div>';
+}
+function quickAttendanceAction(dateKey,type){
+  if(type==='CORRECTION'){
+    showSection('correction',null);$('cDate').value=dateKey;$('cDate').focus();
+    toast('Selected date loaded in correction form.');return;
+  }
+  showSection('leave',null);$('lFrom').value=dateKey;$('lTo').value=dateKey;
+  if(type==='WEEKOFF'){
+    const opt=[...$('lType').options].find(x=>x.value==='Week-Off');
+    if(opt)$('lType').value='Week-Off';
+  }
+  updateLeaveEstimate();
+  toast(type==='WEEKOFF'?'Selected date loaded for Week-Off application.':'Selected date loaded for leave application.');
+}
+
+let attendanceReportTimer=null;
+let attendanceReportRequestId=0;
+function scheduleEmployeeAttendanceReport(){
+  clearTimeout(attendanceReportTimer);
+  attendanceReportTimer=setTimeout(()=>loadEmployeeAttendanceReport(),180);
+}
+async function loadEmployeeAttendanceReport(){
+  if(ROLE!=='ADMIN') return;
+  const requestId=++attendanceReportRequestId;
+  const location=$('attendanceLocation').value||'ALL';
+  const month=$('attendanceMonth').value||'';
+  const employeeCode=$('attendanceEmployee').value||'ALL';
+  const fromDate=$('attendanceFromDate').value||'',toDate=$('attendanceToDate').value||'';
+  if((fromDate&&!toDate)||(!fromDate&&toDate)){toast('Please select both From Date and To Date.','error');return;}
+  if(fromDate&&toDate&&fromDate>toDate){toast('From Date cannot be after To Date.','error');return;}
+  $('attendanceReportMeta').textContent=fromDate?'Loading date-range attendance…':'Loading salary-cycle attendance…';
+  try{
+    const result=await call('employeeAttendanceReport',{token:TOKEN,location,month,employeeCode,fromDate,toDate});
+    if(requestId!==attendanceReportRequestId)return;
+    ATTENDANCE_REPORT=result;
+    const locationSelect=$('attendanceLocation'),monthSelect=$('attendanceMonth'),employeeSelect=$('attendanceEmployee');
+    if(!locationSelect.dataset.ready){locationSelect.innerHTML='<option value="ALL">All Locations</option>'+(Array.isArray(result?.locations)?result.locations:[]).map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join('');locationSelect.dataset.ready='1';}
+    if(!monthSelect.dataset.ready){monthSelect.innerHTML=(Array.isArray(result?.months)?result.months:[]).map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(formatMonthDropdown(x))+'</option>').join('');monthSelect.dataset.ready='1';}
+    const opts=Array.isArray(result?.employeeOptions)?result.employeeOptions:[];
+    if(!employeeSelect.dataset.ready||employeeSelect.options.length!==opts.length+1){employeeSelect.innerHTML='<option value="ALL">All Employees</option>'+opts.map(x=>'<option value="'+escapeHTML(x.code)+'">'+escapeHTML(x.code+' | '+x.name)+'</option>').join('');employeeSelect.dataset.ready='1';}
+    const updateEmployee=$('attendanceUpdateEmployee');
+    if(!updateEmployee.dataset.ready||updateEmployee.options.length!==opts.length+1){updateEmployee.innerHTML='<option value="">Select Employee</option>'+opts.map(x=>'<option value="'+escapeHTML(x.code)+'">'+escapeHTML(x.code+' | '+x.name)+'</option>').join('');updateEmployee.dataset.ready='1';}
+    if(employeeCode!=='ALL') updateEmployee.value=employeeCode;
+    locationSelect.value=result.selectedLocation||'ALL';monthSelect.value=result.selectedMonth||'';employeeSelect.value=result.selectedEmployee||'ALL';
+    const rows=Array.isArray(result?.rows)?result.rows:[];
+    const headers=['Employee ID','Employee Name','Location','Designation','Weekly Off','Present','Leave Approved','Week Off','Comp-Off Generated','Absent','Half Day','Final Paid Days'];
+    table('employeeAttendanceTable',headers,rows.map(x=>[escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.location),escapeHTML(x.designation),escapeHTML(x.weekOffDay||'Not Set'),x.present,x.leaveApproved,x.weekOff,Number(x.compOffGenerated||0),x.absent,x.halfDay,Number(x.paidDays||0).toFixed(1)]));
+    const t=result.totals||{};
+    $('attendanceReportMeta').textContent=(result.rangeMode?'Date Range: '+result.cycleStart+' to '+result.cycleEnd:'Salary Cycle: '+(result.cycleStart||'')+' to '+(result.cycleEnd||'')+' · Month: '+formatMonthDropdown(result.selectedMonth))+' · Location: '+(result.selectedLocation==='ALL'?'All Locations':result.selectedLocation)+' · Employees: '+rows.length+' · Paid Days Total: '+Number(t.paidDays||0).toFixed(1);
+    const dailyPanel=$('attendanceDailyPanel');
+    if(result.selectedEmployee && result.selectedEmployee!=='ALL'){
+      const emp=opts.find(x=>x.code===result.selectedEmployee);
+      $('attendanceDailyTitle').textContent='Daily Attendance · '+(emp?emp.code+' | '+emp.name:result.selectedEmployee);
+      table('attendanceDailyTable',['Date','First In','Last Out','Last Punch','Working Hours','Status'],(Array.isArray(result?.dailyDetails)?result.dailyDetails:[]).map(x=>{const e=(x.punchEvents||[]).slice(-1)[0];return [escapeHTML(x.date),escapeHTML(x.inTime),escapeHTML(x.outTime),e?escapeHTML(e.type)+' · '+escapeHTML(e.time):'-',Number(x.hours||0).toFixed(2),badge(x.status)];}));
+      dailyPanel.style.display='block';
+    }else{dailyPanel.style.display='none';$('attendanceDailyTable').innerHTML='';}
+  }catch(e){if(requestId===attendanceReportRequestId){$('attendanceReportMeta').textContent='Unable to load report: '+e.message;toast(e.message,'error');}}
+}
+
+async function saveAdminAttendanceUpdate(btn){
+  const employeeCode=$('attendanceUpdateEmployee').value;
+  const date=$('attendanceUpdateDate').value;
+  const inTime=$('attendanceUpdateIn').value;
+  const outTime=$('attendanceUpdateOut').value;
+  const remarks=$('attendanceUpdateRemarks').value.trim();
+  if(!employeeCode||!date||(!inTime&&!outTime)){toast('Select employee, date and at least one punch time.','error');return;}
+  if(inTime&&outTime&&outTime<=inTime){toast('Out Time must be later than In Time.','error');return;}
+  try{
+    await withLoading('Saving attendance update...',async()=>{
+      await call('adminAttendanceUpdate',{token:TOKEN,employeeCode,date,inTime,outTime,remarks});
+      toast('Attendance updated successfully. Employee notification sent.');
+      $('attendanceUpdateIn').value='';$('attendanceUpdateOut').value='';$('attendanceUpdateRemarks').value='';
+      await loadEmployeeAttendanceReport();
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+function exportEmployeeAttendance(){
+  if(!ATTENDANCE_REPORT || !ATTENDANCE_REPORT.rows || !ATTENDANCE_REPORT.rows.length){
+    toast('No attendance data available to export.','error');
+    return;
+  }
+  const headers=['Employee ID','Employee Name','Location','Designation','Weekly Off','Total Present Days','Leave Approved','Week Off','Comp-Off Generated','Absent','Half Day','Final Paid Days'];
+  const lines=[headers].concat(ATTENDANCE_REPORT.rows.map(x=>[
+    x.code,x.name,x.location,x.designation,x.weekOffDay||'Not Set',x.present,x.leaveApproved,x.weekOff,Number(x.compOffGenerated||0),x.absent,x.halfDay,Number(x.paidDays||0).toFixed(1)
+  ]));
+  const csv='\uFEFF'+lines.map(row=>row.map(value=>{
+    const text=String(value??'');
+    return '"'+text.replace(/"/g,'""')+'"';
+  }).join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='Employee_Attendance_Cycle_'+(ATTENDANCE_REPORT.selectedMonth||'Report')+'_'+
+    (ATTENDANCE_REPORT.selectedLocation==='ALL'?'All_Locations':ATTENDANCE_REPORT.selectedLocation.replace(/[^a-z0-9_-]/gi,'_'))+'.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  toast('Attendance report exported successfully.');
+}
+
+function renderLeaveBalances(){
+  const b=DATA.leaveBalances;
+  const labels=Object.keys(b||{}).filter(type=>['Earned Leave','Comp-Off'].includes(type)).map(type=>[type,type==='Comp-Off'?'CO':'EL']);
+  $('leaveBalanceCards').innerHTML=labels.map(([type,short])=>{
+    const x=b[type];
+    return '<div class="balance-card"><small>'+escapeHTML(short)+' · '+escapeHTML(type)+'</small>'+
+      '<strong>'+Number(x.available||0)+' / '+Number(x.allocation||0)+'</strong>'+
+      '<small>Available · '+Number(x.pending||0)+' pending · '+Number(x.used||0)+' used</small></div>';
+  }).join('');
+
+  const select=$('lType');
+  const current=select.value;
+  const types=Object.keys(b||{}).filter(t=>t==='Earned Leave');
+  select.innerHTML=types.map(t=>'<option value="'+escapeHTML(t)+'">'+escapeHTML(t)+' ('+Number(b[t].available||0)+' available)</option>').join('')+
+    '<option value="Comp-Off">Comp-Off ('+Number((b['Comp-Off']||{}).available||0)+' available)</option>'+
+    '<option value="Week-Off">Week-Off (no leave balance deduction)</option>';
+  if(types.includes(current) || current==='Comp-Off' || current==='Week-Off') select.value=current;
+  else if(select.options.length) select.selectedIndex=0;
+  [...select.options].forEach(o=>{if(o.value==='Week-Off'){o.disabled=false;return;}const x=b[o.value];o.disabled=!x || x.available<=0;o.textContent=o.value+' ('+(x?x.available:0)+' available)';});
+  if(select.selectedOptions[0]?.disabled){const available=[...select.options].find(o=>!o.disabled);if(available)select.value=available.value;}
+
+  updateLeaveEstimate();
+}
+
+function updateLeaveEstimate(){
+  if(!DATA)return;
+
+  const from=$('lFrom').value;
+  const to=$('lTo').value;
+  const type=$('lType').value;
+  const b=DATA.leaveBalances[type];
+  if(type==='Week-Off'){
+    const valid=!!from&&!!to&&to>=from;
+    $('leaveEstimate').textContent=valid?'Week-Off request · No leave balance deduction.':'Select valid Week-Off date(s).';
+    $('leaveSubmit').disabled=!valid;
+    return;
+  }
+
+  if(!from || !to || to<from){
+    $('leaveEstimate').textContent='Select valid leave dates.';
+    $('leaveSubmit').disabled=!b || b.available<=0;
+    return;
+  }
+
+  const start=new Date(from+'T12:00:00');
+  const end=new Date(to+'T12:00:00');
+  const days=Math.round((end-start)/86400000)+1;
+  const enough=!!b && days<=Number(b.available||0);
+  $('leaveEstimate').textContent=days+' calendar day(s) requested · Available balance: '+Number((b||{}).available||0)+(enough?'':' · Insufficient balance');
+  $('leaveSubmit').disabled=!enough || !b || b.available<=0;
+}
+
+function reviewButtons(type,id){
+  return '<div class="admin-actions">'+
+    '<button class="secondary" onclick="review(\''+type+'\',\''+escapeHTML(id)+'\',\'APPROVED\',this)">Approve</button>'+
+    '<button class="danger" onclick="review(\''+type+'\',\''+escapeHTML(id)+'\',\'REJECTED\',this)">Reject</button>'+
+    '</div>';
+}
+
+async function refresh(showLoader=true){
+  const task=async()=>{
+    DATA=await call('refresh',{token:TOKEN});
+    if(!DATA || typeof DATA!=='object') throw new Error('Invalid dashboard response from HRMS server.');
+    ['attendance','attendanceMonths','leaves','corrections','compoff','employees','months','notifications','todayAttendance','todayWeekOffs','todayLeaves'].forEach(k=>{if(!Array.isArray(DATA[k]))DATA[k]=[];});
+    render();
+  };
+
+  try{
+    if(showLoader)await withLoading('Refreshing dashboard...',task);
+    else await task();
+  }catch(e){
+    toast(e.message,'error');
+    if(e.message.includes('Session'))doLogout();
+    throw e;
+  }
+}
+
+async function submitLeave(btn){
+  if(btn.disabled)return;
+
+  try{
+    await withLoading('Submitting leave application...',async()=>{
+      await call('leave',{
+        token:TOKEN,
+        fromDate:$('lFrom').value,
+        toDate:$('lTo').value,
+        leaveType:$('lType').value,
+        reason:$('lReason').value
+      });
+
+      $('lReason').value='';
+      $('lFrom').value='';
+      $('lTo').value='';
+
+      await refresh(false);
+      toast('Leave application submitted successfully.');
+      showSection('balance');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function submitCorrection(btn){
+  try{
+    await withLoading('Submitting correction request...',async()=>{
+      await call('correction',{
+        token:TOKEN,
+        date:$('cDate').value,
+        inTime:$('cIn').value,
+        outTime:$('cOut').value,
+        reason:$('cReason').value
+      });
+
+      $('cReason').value='';
+      $('cDate').value='';
+      $('cIn').value='';
+      $('cOut').value='';
+
+      await refresh(false);
+      toast('Correction submitted successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function review(type,id,decision,btn){
+  let remarks='';
+  if(decision==='REJECTED'){
+    remarks=prompt('Rejection remarks (mandatory):');
+    if(remarks===null)return;
+    remarks=remarks.trim();
+    if(!remarks){toast('Rejection remarks are mandatory.','error');return;}
+  }
+  if(!confirm('Are you sure you want to '+decision.toLowerCase()+' this request?'))return;
+
+  try{
+    await withLoading('Processing approval...',async()=>{
+      await call('review',{
+        token:TOKEN,type,id,decision,remarks
+      });
+      await refresh(false);
+      toast('Request '+decision.toLowerCase()+' successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+function toggleNotifications(){
+  $('notificationDropdown').classList.toggle('open');
+}
+function closeNotifications(){
+  if($('notificationDropdown'))$('notificationDropdown').classList.remove('open');
+}
+async function loadWeekOffAdmin(){
+  try{
+    const data=await call('weekOffList',{token:TOKEN});
+    const sel=$('weekOffEmployee'),previous=sel.value;
+    sel.innerHTML='<option value="">Select Employee</option>'+data.employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.name)+' ('+escapeHTML(e.code)+')</option>').join('');
+    if(data.employees.some(e=>e.code===previous))sel.value=previous;
+    if(!$('weekOffEffective').value)$('weekOffEffective').value=getIndiaTodayKey();
+    table('weekOffAdminTable',['Employee ID','Employee','Weekly-Off Day','Effective From','Status'],data.schedules.map(x=>[escapeHTML(x.employeeCode),escapeHTML(x.employeeName),escapeHTML(x.weekOffDay),escapeHTML(x.effectiveFrom),x.active?'Active':'Inactive']));
+  }catch(e){toast(e.message,'error');}
+}
+async function saveWeekOffConfig(btn){
+  const employeeCode=$('weekOffEmployee').value,weekOffDay=$('weekOffDay').value,effectiveFrom=$('weekOffEffective').value;
+  if(!employeeCode||!weekOffDay||!effectiveFrom){toast('Select employee, weekly-off day and effective date.','error');return;}
+  try{await withLoading('Saving weekly-off configuration...',async()=>{await call('saveWeekOff',{token:TOKEN,employeeCode,weekOffDay,effectiveFrom});$('weekOffInfo').textContent='Weekly-off saved. This rule applies from '+effectiveFrom+' onwards.';await loadWeekOffAdmin();toast('Weekly-off configuration saved.');});}catch(e){toast(e.message,'error');}
+}
+async function processWeekOffCompOff(btn){
+  try{await withLoading('Generating pending Comp-Off...',async()=>{const result=await call('processWeekOffCompOff',{token:TOKEN});$('weekOffInfo').textContent=(result.processed||0)+' new Comp-Off record(s) generated.';toast((result.processed||0)+' Comp-Off record(s) generated.');});}catch(e){toast(e.message,'error');}
+}
+
+async function loadAdminLeaveBalances(){
+  try{
+    const data=await call('adminLeaveBalances',{token:TOKEN});
+    const sel=$('leaveBalanceEmployee');sel.innerHTML='<option value="">Select Employee</option>'+data.employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.name)+' ('+escapeHTML(e.code)+')</option>').join('');
+    const today=getIndiaTodayKey();if(!$('leaveBalanceEffective').value)$('leaveBalanceEffective').value=today;
+    table('adminLeaveBalanceTable',['Employee ID','Employee','Leave Type','Opening Balance','Effective From','Status'],data.rows.map(x=>[escapeHTML(x.employeeCode),escapeHTML(x.employeeName),escapeHTML(x.leaveType),x.openingBalance,escapeHTML(x.effectiveFrom),x.active?'Active':'Inactive']));
+  }catch(e){toast(e.message,'error');}
+}
+async function saveOpeningLeaveBalance(btn){
+  const row={employeeCode:$('leaveBalanceEmployee').value,leaveType:$('leaveBalanceType').value,openingBalance:Number($('leaveBalanceOpening').value),effectiveFrom:$('leaveBalanceEffective').value};
+  if(!row.employeeCode||!row.effectiveFrom||!Number.isFinite(row.openingBalance)||row.openingBalance<0){toast('Select employee, valid balance and effective date.','error');return;}
+  try{await withLoading('Saving opening leave balance...',async()=>{await call('updateLeaveBalance',{token:TOKEN,...row});await loadAdminLeaveBalances();toast('Opening leave balance updated.');});}catch(e){toast(e.message,'error');}
+}
+function leaveBalanceSampleRows(){
+  return [['Employee ID','Leave Type','Opening Balance','Effective From'],
+    ['ENTER_EMPLOYEE_ID','Earned Leave',12,'2026-12-01'],
+    ['ENTER_EMPLOYEE_ID','Comp-Off',2,'2026-12-01']];
+}
+function downloadLeaveBalanceSample(){
+  const rows=leaveBalanceSampleRows();
+  if(!window.XLSX){downloadLeaveBalanceCsvSample();toast('Excel library unavailable; downloaded the CSV sample instead.','error');return;}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),'Opening Leave Balance');XLSX.writeFile(wb,'Opening_Leave_Balance_Sample.xlsx');
+}
+function downloadLeaveBalanceCsvSample(){
+  const rows=leaveBalanceSampleRows();
+  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='Opening_Leave_Balance_Sample.csv';a.click();URL.revokeObjectURL(url);
+}
+function parseLeaveBalanceCsv(text){
+  const rows=[];let row=[],field='',quoted=false;for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){field+='"';i++;}else if(c==='"')quoted=!quoted;else if(c===','&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);row=[];field='';}else field+=c;}row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);return rows;
+}
+async function uploadOpeningLeaveBalances(btn){
+  const file=$('leaveBalanceFile').files[0];if(!file){toast('Select an Excel or CSV file first.','error');return;}
+  try{
+    let matrix;if(/\.csv$/i.test(file.name))matrix=parseLeaveBalanceCsv(await file.text());else{
+      if(!window.XLSX)throw new Error('Excel reader is not loaded. Refresh the page and try again.');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});matrix=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});
+    }
+    if(matrix.length<2)throw new Error('No data rows found.');
+    const normHeader=x=>String(x??'').replace(/^\uFEFF/,'').trim().toLowerCase().replace(/[\s_./()-]+/g,' ').replace(/\s+/g,' ');
+    const headers=matrix[0].map(normHeader);
+    const findHeader=aliases=>headers.findIndex(x=>aliases.includes(x));
+    const idx={
+      code:findHeader(['employee id','employee code','employee','emp id','emp code','staff id']),
+      type:findHeader(['leave type','type of leave','leave category','type']),
+      balance:findHeader(['opening balance','opening balance days','opening balance day','balance','opening days']),
+      date:findHeader(['effective from','effective date','effective from date','from date'])
+    };
+    if(Object.values(idx).some(x=>x<0))throw new Error('Required headers: Employee ID (or Employee Code), Leave Type, Opening Balance, Effective From (or Effective Date). Download the latest sample or keep these four columns.');
+    const rows=matrix.slice(1).filter(r=>r.some(v=>String(v||'').trim())).map(r=>({employeeCode:String(r[idx.code]||'').trim(),leaveType:String(r[idx.type]||'Earned Leave').trim(),openingBalance:Number(r[idx.balance]),effectiveFrom:normalizeLeaveDate(r[idx.date])}));
+    if(rows.some(r=>!r.employeeCode||!r.leaveType||!Number.isFinite(r.openingBalance)||r.openingBalance<0||!r.effectiveFrom))throw new Error('One or more rows have missing/invalid values. Check the sample format.');
+    await withLoading('Updating '+rows.length+' employee leave balances...',async()=>{const result=await call('bulkUpdateLeaveBalances',{token:TOKEN,rows});$('leaveBalanceUploadInfo').textContent=result.updated+' row(s) updated.';$('leaveBalanceFile').value='';await loadAdminLeaveBalances();toast(result.updated+' opening leave balance(s) updated.');});
+  }catch(e){toast(e.message,'error');}
+}
+function normalizeLeaveDate(v){
+  if(v instanceof Date&&!Number.isNaN(v.getTime()))return v.toISOString().slice(0,10);
+  if(typeof v==='number'&&Number.isFinite(v)){const d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return d.toISOString().slice(0,10);}
+  const s=String(v??'').trim();if(!s)return '';
+  let m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);if(m){const y=+m[1],mo=+m[2],d=+m[3],dt=new Date(Date.UTC(y,mo-1,d));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d?`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`:'';}
+  m=s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);if(m){const d=+m[1],mo=+m[2],y=+m[3],dt=new Date(Date.UTC(y,mo-1,d));return dt.getUTCFullYear()===y&&dt.getUTCMonth()===mo-1&&dt.getUTCDate()===d?`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`:'';}
+  const d=new Date(s);return Number.isNaN(d.getTime())?'':d.toISOString().slice(0,10);
+}
+function attendanceSampleRows(){
+  return [['Date','Employee Code','In Time','Out Time'],
+    ['15-12-2026','BFB100','11:00:00','20:00:00'],
+    ['16-12-2026','BFB102','09:30:00','18:30:00']];
+}
+function downloadAttendanceSampleExcel(){
+  if(!window.XLSX){downloadAttendanceSampleCsv();toast('Excel library unavailable; downloaded CSV sample instead.','error');return;}
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(attendanceSampleRows()),'Attendance');XLSX.writeFile(wb,'Attendance_Upload_Sample.xlsx');
+}
+function downloadAttendanceSampleCsv(){
+  const csv=attendanceSampleRows().map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.href=url;a.download='Attendance_Upload_Sample.csv';a.click();URL.revokeObjectURL(url);
+}
+function normalizeAttendanceDate(v){
+  if(v===null||v===undefined||v==='')return '';
+  if(typeof v==='number'&&Number.isFinite(v)&&window.XLSX&&v>1&&v<100000){const d=XLSX.SSF.parse_date_code(v);if(d)return validAttendanceDateParts(d.y,d.m,d.d);}
+  let s=String(v).trim();
+  // Handle ISO timestamps, Excel-style date strings, and common dd/mm/yyyy formats.
+  let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[ T].*)?$/);if(m)return validAttendanceDateParts(+m[1],+m[2],+m[3]);
+  m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:[ T].*)?$/);if(m)return validAttendanceDateParts(+m[3],+m[2],+m[1]);
+  m=s.match(/^(\d{1,2})[- ]([A-Za-z]{3,})[- ](\d{2,4})$/);if(m){const months=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];const mm=months.indexOf(m[2].slice(0,3).toLowerCase())+1;let yy=+m[3];if(yy<100)yy+=yy>=70?1900:2000;if(mm)return validAttendanceDateParts(yy,mm,+m[1]);}
+  // Excel CSV may expose serial dates as text.
+  if(/^\d{5}(?:\.\d+)?$/.test(s)&&window.XLSX){const d=XLSX.SSF.parse_date_code(+s);if(d)return validAttendanceDateParts(d.y,d.m,d.d);}
+  return '';
+}
+function validAttendanceDateParts(y,m,d){const date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d?`${String(y).padStart(4,'0')}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`:'';}
+
+function normalizeAttendanceTime(v){
+  if(v===null||v===undefined||v==='')return '';
+  if(typeof v==='number'&&v>=0&&v<1){const sec=Math.round(v*86400),h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),ss=sec%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;}
+  return String(v).trim();
+}
+async function uploadAttendanceFile(btn){
+  const file=$('attendanceUploadFile').files[0];if(!file){toast('Select an Excel or CSV file first.','error');return;}
+  try{
+    let matrix;
+    if(/\.csv$/i.test(file.name))matrix=parseLeaveBalanceCsv(await file.text());
+    else{if(!window.XLSX)throw new Error('Excel reader is not loaded. Refresh the page and try again.');const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:false});matrix=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});}
+    if(matrix.length<2)throw new Error('No attendance rows found in the file.');
+    const headers=matrix[0].map(x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' '));
+    const find=(...names)=>headers.findIndex(x=>names.includes(x));
+    const idx={date:find('date'),employeeCode:find('employee code','employee id','code'),inTime:find('in time','in-time'),outTime:find('out time','out-time')};
+    if(['date','employeeCode','inTime','outTime'].some(k=>idx[k]<0))throw new Error('Required columns: Date, Employee Code, In Time, Out Time. Other columns are ignored.');
+    const rows=matrix.slice(1).filter(r=>r.some(v=>String(v??'').trim())).map(r=>({
+      date:normalizeAttendanceDate(r[idx.date]),employeeCode:String(r[idx.employeeCode]??'').trim(),
+      inTime:normalizeAttendanceTime(r[idx.inTime]),outTime:normalizeAttendanceTime(r[idx.outTime])
+    }));
+    if(rows.some(r=>!r.date||!r.employeeCode))throw new Error('Some rows have an invalid Date or missing Employee Code. Date must be DD-MM-YYYY or YYYY-MM-DD.');
+    await withLoading('Uploading '+rows.length+' attendance rows to PostgreSQL...',async()=>{
+      const result=await call('uploadAttendanceDump',{token:TOKEN,rows});
+      $('attendanceUploadInfo').textContent=`Uploaded ${result.rows} employee/date rows and ${result.punches} punch records.`;
+      $('attendanceUploadFile').value='';await refresh(false);if(ROLE==='ADMIN')await loadEmployeeAttendanceReport();
+      toast(`Attendance uploaded: ${result.rows} rows, ${result.punches} punches.`);
+    });
+  }catch(e){toast(e.message,'error');}
+}
+async function loadAttendanceFreezeAdmin(){
+  try{
+    const data=await call('attendanceFreezeList',{token:TOKEN});
+    const selected=new Set([...document.querySelectorAll('.freeze-employee-checkbox:checked')].map(x=>x.value));
+    const tableEl=$('attendanceFreezeTable');
+    tableEl.innerHTML='<thead><tr><th><input type="checkbox" id="attendanceFreezeHeaderAll" aria-label="Select all"></th><th>Employee ID</th><th>Employee</th><th>Location</th><th>Weekly Off</th><th>Attendance Status</th></tr></thead><tbody>'+data.employees.map(e=>`<tr><td><input class="freeze-employee-checkbox" type="checkbox" value="${escapeHTML(e.code)}" ${selected.has(e.code)?'checked':''}></td><td>${escapeHTML(e.code)}</td><td>${escapeHTML(e.name)}</td><td>${escapeHTML(e.location||'-')}</td><td>${escapeHTML(e.weekOffDay||'Not Set')}</td><td>${e.frozen?'<span style="color:#b42318;font-weight:700">FROZEN</span>':'Active'}</td></tr>`).join('')+'</tbody>';
+    const header=$('attendanceFreezeHeaderAll');header.onchange=()=>toggleAllFreezeCheckboxes(header.checked);
+    $('attendanceFreezeSelectAll').checked=data.employees.length>0&&data.employees.every(e=>selected.has(e.code));
+    $('attendanceFreezeInfo').textContent=data.employees.filter(e=>e.frozen).length+' of '+data.employees.length+' active employees currently frozen.';
+  }catch(e){toast(e.message,'error');}
+}
+function toggleAllFreezeCheckboxes(checked){
+  document.querySelectorAll('.freeze-employee-checkbox').forEach(x=>x.checked=Boolean(checked));
+  const header=$('attendanceFreezeHeaderAll');if(header)header.checked=Boolean(checked);
+  const top=$('attendanceFreezeSelectAll');if(top)top.checked=Boolean(checked);
+}
+async function saveAttendanceFreeze(frozen,all,btn){
+  const employeeCodes=[...document.querySelectorAll('.freeze-employee-checkbox:checked')].map(o=>o.value);
+  if(!all&&!employeeCodes.length){toast('Tick one or more employee checkboxes first.','error');return;}
+  const actionText=frozen?'Freeze':'Unfreeze';
+  if(!confirm(`${actionText} ${all?'ALL active employees':employeeCodes.length+' checked employee(s)'}? ${frozen?'They will not be able to submit leave or attendance correction requests.':'They will be able to submit requests again.'}`))return;
+  try{await withLoading(actionText+' attendance...',async()=>{const result=await call('saveAttendanceFreeze',{token:TOKEN,frozen,all,employeeCodes});toast(`${actionText} applied to ${result.updated} employee(s).`);await loadAttendanceFreezeAdmin();await refresh(false);});}catch(e){toast(e.message,'error');}
+}
+
+function renderNotificationDropdown(){
+  const list=(DATA?.notifications||[]).slice();
+  const unread=list.filter(x=>String(x.status||'').toLowerCase()==='unread').length;
+  $('notificationCount').textContent=unread>99?'99+':String(unread);
+  $('notificationCount').classList.toggle('hidden',unread===0);
+  $('notificationItems').innerHTML=list.length?list.slice(0,12).map(x=>{
+    const type=String(x.type||'').toUpperCase();
+    const isUnread=String(x.status||'').toLowerCase()==='unread';
+    return '<button type="button" class="notification-item '+(isUnread?'unread':'')+'" style="display:block;width:100%;text-align:left;border:0;cursor:pointer" onclick="openNotification('+Number(x.id)+')">'+
+      '<b>'+escapeHTML(type.replaceAll('_',' '))+'</b> · '+escapeHTML(x.message)+
+      '<small>'+escapeHTML(x.date)+' · '+(ROLE==='ADMIN'?'Request':'Status')+' · '+escapeHTML(x.status)+'</small></button>';
+  }).join(''):'<div class="notification-empty">No notifications yet.</div>';
+}
+async function refreshNotifications(){
+  if(!TOKEN || !ROLE || document.hidden)return;
+  try{
+    DATA=DATA||{};
+    DATA.notifications=await call('notifications',{token:TOKEN});
+    renderNotificationDropdown();
+  }catch(e){/* Keep the current screen usable; next poll retries. */}
+}
+async function openNotification(id){
+  const item=(DATA?.notifications||[]).find(x=>Number(x.id)===Number(id));
+  if(!item)return;
+  try{
+    await call('readNotification',{token:TOKEN,id});
+    await refreshNotifications();
+    closeNotifications();
+    const type=String(item.type||'').toUpperCase();
+    if(ROLE==='ADMIN'){
+      if(type==='LEAVE_REQUEST')showSection('leaves',null);
+      else if(type==='ATTENDANCE_CORRECTION')showSection('corrections',null);
+      else showSection('notifications',null);
+    }else{
+      // Pull the latest attendance calculation after an approval/update notification.
+      await refresh(false);
+      showSection('dashboard',null);
+      const target=type.startsWith('LEAVE_')?'myLeaves':type.startsWith('CORRECTION_')?'myCorrections':null;
+      if(target)setTimeout(()=>$(target)?.scrollIntoView({behavior:'smooth',block:'center'}),100);
+    }
+  }catch(e){toast(e.message,'error');}
+}
+async function markAllNotificationsRead(){
+  try{
+    await withLoading('Marking all notifications as read...',async()=>{
+      const r=await call('readAllNotifications',{token:TOKEN});
+      await refresh(false);closeNotifications();
+      toast((r.updated||0)+' notification(s) marked as read.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+document.addEventListener('click',e=>{
+  const wrap=$('notificationWrap');
+  if(wrap && !wrap.contains(e.target))closeNotifications();
+});
+
+async function readNotification(id,btn){
+  try{
+    await withLoading('Updating notification...',async()=>{
+      await call('readNotification',{token:TOKEN,id});
+      await refresh(false);
+      toast('Notification marked as read.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+let SALARY_DATA=null;
+function inr(v){return '₹'+Number(v||0).toLocaleString('en-IN',{maximumFractionDigits:2});}
+function formatMonthDropdown(value){const m=String(value||'').match(/^(\d{4})-(\d{2})$/);if(!m)return String(value||'');const names=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return names[Number(m[2])-1]+'-'+m[1];}
+async function loadSalaryAdmin(){
+  try{ SALARY_DATA=await call('salaryAdminList',{token:TOKEN});
+    const sel=$('salaryStructureEmployee'); const old=sel.value;
+    sel.innerHTML='<option value="">Select employee</option>'+SALARY_DATA.employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.code+' | '+e.name)+(e.configured?'':' (Structure missing)')+'</option>').join('');
+    if(old)sel.value=old;
+    $('payMonth').innerHTML=SALARY_DATA.months.map(m=>'<option value="'+escapeHTML(m)+'">'+escapeHTML(formatMonthDropdown(m))+'</option>').join('');
+    renderPayrollEmployeeList(); await loadSalarySlips();
+  }catch(e){toast(e.message,'error');}
+}
+function renderPayrollEmployeeList(){
+  const q=($('paySearch').value||'').toLowerCase();
+  $('payEmployeeList').innerHTML=SALARY_DATA.employees.filter(e=>(e.code+' '+e.name+' '+e.location).toLowerCase().includes(q)).map(e=>'<label style="display:block;padding:6px"><input type="checkbox" class="pay-emp" value="'+escapeHTML(e.code)+'" onchange="renderPayrollEntries()"> '+escapeHTML(e.code+' | '+e.name+' | '+e.location)+(e.configured?'':' <b style="color:#b91c1c">Structure missing</b>')+'</label>').join('');
+}
+function filterPayrollEmployees(){renderPayrollEmployeeList();}
+async function autoGenerateSalarySlips(btn){
+  if(!SALARY_DATA || !SALARY_DATA.employees){toast('Salary employee list is not loaded. Please refresh.','error');return;}
+  const month=$('payMonth').value;
+  if(!month){toast('Select salary month.','error');return;}
+  const eligible=SALARY_DATA.employees.filter(e=>e.configured).map(e=>e.code);
+  const missing=SALARY_DATA.employees.filter(e=>!e.configured);
+  if(!eligible.length){toast('No active employees have a salary structure configured.','error');return;}
+  const proceed=await askSalaryReplace('Auto-generate salary slips for '+eligible.length+' employees for '+month+' using attendance-based paid days?'+(missing.length?'\n\n'+missing.length+' employee(s) without salary structure will be skipped.':'')+'\n\nMonthly fixed components and statutory deductions will be prorated automatically. Incentive, arrear, loan and other deductions will be zero.','Continue','Cancel');
+  if(!proceed){toast('Auto generation cancelled.');return;}
+  try{
+    const existing=await call('salaryExisting',{token:TOKEN,month,employeeCodes:eligible});
+    let replaceExisting=false;
+    if(existing.exists){
+      const names=existing.duplicates.map(x=>x.code+' - '+x.name).join('\n');
+      replaceExisting=await askSalaryReplace('Existing salary slips found for '+month+':\n\n'+names+'\n\nYes: replace these old slips and create fresh attendance-based slips.\nNo: cancel the complete auto-generation; existing slips remain unchanged.');
+      if(!replaceExisting){toast('Auto generation cancelled. Existing salary slips were kept unchanged.');return;}
+    }
+    await withLoading('Auto-generating attendance-based salary slips...',async()=>{
+      const r=await call('salaryGenerate',{token:TOKEN,month,employeeCodes:eligible,entries:{},replaceExisting});
+      toast(r.generated+' attendance-based salary slip(s) generated.'+(r.replaced?' '+r.replaced+' old slip(s) replaced.':'')+(missing.length?' '+missing.length+' employee(s) skipped due to missing salary structure.':''));
+      await loadSalarySlips();
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function loadSalaryStructure(){
+  const code=$('salaryStructureEmployee').value;if(!code)return;
+  try{const r=await call('salaryGetStructure',{token:TOKEN,employeeCode:code});
+    $('ssBasic').value=r.structure.basic;$('ssHra').value=r.structure.hra;$('ssSpecial').value=r.structure.special;$('ssTravel').value=r.structure.travel;$('ssEsic').value=r.structure.esic;$('ssPpf').value=r.structure.ppf;$('ssTds').value=r.structure.tds;$('ssBank').value=r.structure.bankName;$('ssAccount').value=r.structure.accountNumber;$('ssIfsc').value=r.structure.ifsc;$('ssPan').value=r.structure.pan;$('ssUan').value=r.structure.uan;$('ssAadhaar').value=r.structure.aadhaar;$('ssJoining').value=r.structure.joiningDate;$('ssEffective').value=r.structure.effectiveFrom;
+  }catch(e){toast(e.message,'error');}
+}
+async function saveSalaryStructure(btn){
+  const employeeCode=$('salaryStructureEmployee').value;if(!employeeCode){toast('Select an employee.','error');return;}
+  try{await withLoading('Saving salary structure...',async()=>{await call('salarySaveStructure',{token:TOKEN,employeeCode,basic:$('ssBasic').value,hra:$('ssHra').value,special:$('ssSpecial').value,travel:$('ssTravel').value,esic:$('ssEsic').value,ppf:$('ssPpf').value,tds:$('ssTds').value,bankName:$('ssBank').value,accountNumber:$('ssAccount').value,ifsc:$('ssIfsc').value,pan:$('ssPan').value,uan:$('ssUan').value,aadhaar:$('ssAadhaar').value,joiningDate:$('ssJoining').value,effectiveFrom:$('ssEffective').value});toast('Salary structure saved.');await loadSalaryAdmin();});}catch(e){toast(e.message,'error');}
+}
+function renderPayrollEntries(){
+  const codes=[...document.querySelectorAll('.pay-emp:checked')].map(x=>x.value);
+  $('payEntryArea').innerHTML=codes.length?codes.map(code=>{
+    const emp=SALARY_DATA.employees.find(x=>x.code===code);
+    return '<div style="border-bottom:1px solid #ddd;padding:10px 0"><b>'+escapeHTML(emp.code+' | '+emp.name)+'</b><div class="form-grid">'+
+    '<div><label>Paid Days</label><input type="number" min="0" max="30" step="0.5" id="paid_'+escapeHTML(code)+'" value="0" readonly></div>'+
+    '<div style="display:flex;align-items:end;padding-bottom:9px"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="manualPaid_'+escapeHTML(code)+'" onchange="toggleManualPaidDays(\''+escapeHTML(code)+'\',this.checked)"> Enter Paid Days Manually</label></div>'+
+    '<div><label>Incentive</label><input type="number" min="0" id="inc_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>Arrear</label><input type="number" min="0" id="arr_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>Travel Allowance (override)</label><input type="number" min="0" step="0.01" id="travel_'+escapeHTML(code)+'" placeholder="Leave blank for auto calculation"></div>'+
+    '<div><label>ESIC (monthly base)</label><input type="number" min="0" id="esic_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>PPF (monthly base)</label><input type="number" min="0" id="ppf_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>TDS (monthly base)</label><input type="number" min="0" id="tds_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>Loan & Advance</label><input type="number" min="0" id="loan_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div><label>Other Deduction</label><input type="number" min="0" id="other_'+escapeHTML(code)+'" value="0"></div>'+
+    '<div class="full muted" id="paidInfo_'+escapeHTML(code)+'">Calculating attendance-based paid days...</div>'+
+    '</div></div>';
+  }).join(''):'<p class="muted">No employees selected.</p>';
+  codes.forEach(async code=>{
+    try{
+      const month=$('payMonth').value;
+      const [st,attendance]=await Promise.all([
+        call('salaryGetStructure',{token:TOKEN,employeeCode:code}),
+        call('salaryGetPaidDays',{token:TOKEN,employeeCode:code,month})
+      ]);
+      ['esic','ppf','tds'].forEach(k=>{const el=$(k+'_'+code);if(el)el.value=st.structure[k];});
+      const paid=$('paid_'+code);
+      if(paid){paid.value=attendance.paidDays;paid.max=attendance.daysInMonth;}
+      const info=$('paidInfo_'+code);
+      if(info)info.textContent='Auto-calculated: '+attendance.paidDays+' / '+attendance.daysInMonth+' days. Tick “Enter Paid Days Manually” to override this value for this salary slip.';
+    }catch(e){
+      const info=$('paidInfo_'+code);
+      if(info)info.textContent='Unable to calculate paid days: '+e.message;
+    }
+  });
+}
+function toggleManualPaidDays(code,enabled){
+  const field=$('paid_'+code);
+  const info=$('paidInfo_'+code);
+  if(!field)return;
+  field.readOnly=!enabled;
+  field.style.background=enabled?'#fff':'#f5f6fb';
+  field.style.borderColor=enabled?'var(--primary)':'var(--border)';
+  if(info){
+    const max=Number(field.max||30);
+    info.textContent=enabled?'Manual mode enabled. Enter 0 to '+max+' paid days (0.5 increments allowed). This value will be used only for this salary slip.':'Auto mode enabled. Attendance-based paid days will be used.';
+  }
+}
+
+let salaryReplaceResolver=null;
+function askSalaryReplace(message,yesLabel,noLabel){
+  $('salaryReplaceMessage').textContent=message;
+  const buttons=$('salaryReplaceModal').querySelectorAll('.confirm-actions button');
+  if(buttons[0])buttons[0].textContent=noLabel||'No, Keep Old';
+  if(buttons[1])buttons[1].textContent=yesLabel||'Yes, Replace';
+  $('salaryReplaceModal').classList.add('open');
+  return new Promise(resolve=>{salaryReplaceResolver=resolve;});
+}
+function resolveSalaryReplace(answer){
+  $('salaryReplaceModal').classList.remove('open');
+  if(salaryReplaceResolver){const done=salaryReplaceResolver;salaryReplaceResolver=null;done(!!answer);}
+}
+
+async function generateSalarySlips(btn){
+ const codes=[...document.querySelectorAll('.pay-emp:checked')].map(x=>x.value);
+ if(!codes.length){toast('Select at least one employee.','error');return;}
+ const month=$('payMonth').value;
+ const entries={};
+ codes.forEach(c=>{const v=id=>Number($(id+'_'+c)?.value||0);const travelRaw=$('travel_'+c)?.value;entries[c]={incentive:v('inc'),arrear:v('arr'),travel:travelRaw===''||travelRaw==null?undefined:Number(travelRaw),esic:v('esic'),ppf:v('ppf'),tds:v('tds'),loan:v('loan'),other:v('other'),paidDays:v('paid'),manualPaidDays:!!$('manualPaid_'+c)?.checked};});
+ try{
+   const existing=await call('salaryExisting',{token:TOKEN,month,employeeCodes:codes});
+   let replaceExisting=false;
+   if(existing.exists){
+     const names=existing.duplicates.map(x=>x.code+' - '+x.name).join('\n');
+     replaceExisting=await askSalaryReplace('Salary slip already exists for '+month+' for:\n\n'+names+'\n\nYes: old slip(s) will be removed and replaced with the new slip(s).\nNo: generation will be cancelled and old slip(s) will remain unchanged.');
+     if(!replaceExisting){toast('Request cancelled. Existing salary slip(s) were kept; no new slip was added.');return;}
+   }
+   await withLoading('Generating salary slips… Please wait while attendance, manual paid days and salary components are processed.',async()=>{
+     const r=await call('salaryGenerate',{token:TOKEN,month,employeeCodes:codes,entries,replaceExisting});
+     toast(r.generated+' salary slip(s) generated successfully.'+(r.replaced?' '+r.replaced+' old slip(s) replaced.':''));
+     await loadSalarySlips();
+   });
+ }catch(e){toast(e.message,'error');}
+}
+let SALARY_UPLOAD_ROWS=[];
+function downloadSalaryUploadTemplate(){
+  const headers=['Employee ID','Paid Days','Travel Allowance','Incentive','Arrear','ESIC','PPF','TDS','Loan & Advance','Other Deduction'];
+  const sample=['BFG015','10','1500','0','0','0','0','0','0','0'];
+  const csv='\uFEFF'+[headers,sample].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='Salary_Slip_Upload_Sample.csv';a.click();URL.revokeObjectURL(url);
+}
+function downloadSalaryUploadExcelTemplate(){
+  if(!window.XLSX){toast('Excel template library did not load. Please use Download Sample CSV.','error');return;}
+  const rows=[
+    ['Employee ID','Paid Days','Travel Allowance','Incentive','Arrear','ESIC','PPF','TDS','Loan & Advance','Other Deduction'],
+    ['BFG015',10,1500,0,0,0,0,0,0,0]
+  ];
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:16},{wch:12},{wch:18},{wch:12},{wch:12},{wch:10},{wch:10},{wch:10},{wch:18},{wch:18}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Salary Upload');
+  XLSX.writeFile(wb,'Salary_Slip_Upload_Sample.xlsx');
+}
+function normalizeSalaryUploadHeader(v){return String(v||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'');}
+async function previewSalaryUploadFile(input){
+  SALARY_UPLOAD_ROWS=[];const file=input.files&&input.files[0];
+  $('salaryUploadMonthWrap').classList.add('hidden');$('salaryUploadAction').classList.add('hidden');$('salaryUploadPreview').innerHTML='';
+  if(!file){$('salaryUploadMeta').textContent='No file selected.';return;}
+  try{
+    let matrix=[];
+    if(/\.csv$/i.test(file.name)){
+      const text=await file.text();matrix=parseSalaryCsv(text);
+    }else{
+      if(!window.XLSX)throw new Error('Excel reader library did not load. Please use CSV or reload the page with internet access.');
+      const buffer=await file.arrayBuffer(),wb=XLSX.read(buffer,{type:'array'});matrix=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});
+    }
+    if(!matrix.length)throw new Error('File is empty.');
+    const heads=matrix[0].map(normalizeSalaryUploadHeader);
+    const col={code:heads.findIndex(x=>['employeeid','employeecode','employee'].includes(x)),paid:heads.findIndex(x=>['paiddays','paidday'].includes(x)),travel:heads.findIndex(x=>['travelallowance','travellingallowance','travel'].includes(x)),incentive:heads.findIndex(x=>x==='incentive'),arrear:heads.findIndex(x=>x==='arrear'),esic:heads.findIndex(x=>x==='esic'),ppf:heads.findIndex(x=>x==='ppf'),tds:heads.findIndex(x=>x==='tds'),loan:heads.findIndex(x=>['loanadvance','loan'].includes(x)),other:heads.findIndex(x=>['otherdeduction','other'].includes(x))};
+    if(col.code<0)throw new Error('Required column missing: Employee ID. Download the sample sheet and use the same headings.');
+    const seen={};
+    matrix.slice(1).forEach((r,i)=>{
+      const code=String(r[col.code]||'').trim();if(!code)return;
+      if(seen[code])throw new Error('Duplicate Employee ID in upload file: '+code);seen[code]=true;
+      const num=k=>col[k]<0||r[col[k]]===''||r[col[k]]==null?null:Number(r[col[k]]);
+      const row={code,paidDays:num('paid'),travel:num('travel'),incentive:num('incentive')??0,arrear:num('arrear')??0,esic:num('esic'),ppf:num('ppf'),tds:num('tds'),loan:num('loan')??0,other:num('other')??0};
+      ['paidDays','travel','incentive','arrear','esic','ppf','tds','loan','other'].forEach(k=>{if(row[k]!==null&&(!Number.isFinite(row[k])||row[k]<0))throw new Error('Invalid '+k+' value for '+code+'.');});
+      if(row.paidDays!==null&&(row.paidDays>30||Math.round(row.paidDays*2)!==row.paidDays*2))throw new Error('Paid Days for '+code+' must be 0 to 30 in 0.5 increments.');
+      SALARY_UPLOAD_ROWS.push(row);
+    });
+    if(!SALARY_UPLOAD_ROWS.length)throw new Error('No employee rows found in file.');
+    if(SALARY_UPLOAD_ROWS.length>300)throw new Error('Maximum 300 employees per upload.');
+    const months=(SALARY_DATA&&SALARY_DATA.months)||[];
+    $('salaryUploadMonth').innerHTML=months.map(m=>'<option value="'+escapeHTML(m)+'">'+escapeHTML(formatMonthDropdown(m))+'</option>').join('');
+    $('salaryUploadMonth').value=$('payMonth').value||months[0]||'';
+    $('salaryUploadMonthWrap').classList.remove('hidden');
+    $('salaryUploadMeta').textContent=file.name+' · '+SALARY_UPLOAD_ROWS.length+' employee row(s) ready. Select the salary month, then upload.';
+    $('salaryUploadPreview').innerHTML='<div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>Paid Days</th><th>Travel Allowance</th><th>Incentive</th><th>Arrear</th></tr></thead><tbody>'+SALARY_UPLOAD_ROWS.slice(0,8).map(x=>'<tr><td>'+escapeHTML(x.code)+'</td><td>'+ (x.paidDays===null?'Auto':x.paidDays)+'</td><td>'+ (x.travel===null?'Structure / Auto':inr(x.travel))+'</td><td>'+x.incentive+'</td><td>'+x.arrear+'</td></tr>').join('')+'</tbody></table></div>';
+    $('salaryUploadAction').classList.remove('hidden');
+  }catch(e){SALARY_UPLOAD_ROWS=[];$('salaryUploadMeta').textContent=e.message;toast(e.message,'error');}
+}
+function parseSalaryCsv(text){
+  const rows=[];let row=[],field='',quoted=false;
+  for(let i=0;i<text.length;i++){const c=text[i],n=text[i+1];if(c==='"'&&quoted&&n==='"'){field+='"';i++;}else if(c==='"'){quoted=!quoted;}else if(c===','&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&n==='\n')i++;row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);row=[];field='';}else field+=c;}
+  row.push(field);if(row.some(v=>String(v).trim()))rows.push(row);return rows;
+}
+async function uploadSalarySlipsFromFile(btn){
+  if(!SALARY_UPLOAD_ROWS.length){toast('Please select a valid Excel / CSV file.','error');return;}
+  const month=$('salaryUploadMonth').value;if(!month){toast('Select the salary month.','error');return;}
+  const codes=SALARY_UPLOAD_ROWS.map(x=>x.code),entries={};
+  SALARY_UPLOAD_ROWS.forEach(x=>{entries[x.code]={paidDays:x.paidDays===null?undefined:x.paidDays,manualPaidDays:x.paidDays!==null,travel:x.travel===null?undefined:x.travel,incentive:x.incentive,arrear:x.arrear,esic:x.esic,ppf:x.ppf,tds:x.tds,loan:x.loan,other:x.other};});
+  try{
+    const existing=await call('salaryExisting',{token:TOKEN,month,employeeCodes:codes});let replaceExisting=false;
+    if(existing.exists){const names=existing.duplicates.map(x=>x.code+' - '+x.name).join('\n');replaceExisting=await askSalaryReplace('Uploaded file contains employees whose '+formatMonthDropdown(month)+' salary slips already exist:\n\n'+names+'\n\nYes: replace existing slips.\nNo: cancel the entire upload and keep old slips.');if(!replaceExisting){toast('Upload cancelled. Existing slips remain unchanged.');return;}}
+    await withLoading('Uploading salary file and generating '+codes.length+' salary slip(s)...',async()=>{
+      const result=await call('salaryGenerate',{token:TOKEN,month,employeeCodes:codes,entries,replaceExisting});
+      toast(result.generated+' salary slip(s) generated from uploaded file.'+(result.replaced?' '+result.replaced+' old slip(s) replaced.':''));
+      SALARY_UPLOAD_ROWS=[];$('salaryUploadFile').value='';$('salaryUploadMonthWrap').classList.add('hidden');$('salaryUploadAction').classList.add('hidden');$('salaryUploadPreview').innerHTML='';$('salaryUploadMeta').textContent='Upload completed.';
+      await loadSalarySlips();
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+async function loadSalarySlips(){
+ try{const rows=await call('salaryList',{token:TOKEN});const target=ROLE==='ADMIN'?'adminSalaryTable':'mySalaryTable';table(target,['Month','Employee ID','Employee','Net Payable','PDF'],rows.map(x=>[escapeHTML(x.monthLabel||x.month),escapeHTML(x.code),escapeHTML(x.name),inr(x.net),'<button class="secondary" onclick="downloadSalaryPdf(\''+escapeHTML(x.id)+'\')">View / Download</button>']));}catch(e){toast(e.message,'error');}
+}
+async function downloadSalaryPdf(id){
+ try{await withLoading('Preparing salary slip PDF...',async()=>{
+   const r=await call('salaryPdf',{token:TOKEN,id});
+   if(!r?.base64)throw new Error('PDF data was not received from server.');
+   const binary=atob(r.base64),bytes=new Uint8Array(binary.length);
+   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+   const blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob);
+   const a=document.createElement('a');a.href=url;a.download=r.filename||'Salary_Slip.pdf';
+   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ });}catch(e){toast(e.message,'error');}
+}
+
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&ROLE==='EMPLOYEE'&&TOKEN){
+    const indiaDay=getIndiaTodayKey();
+    if(PUNCH_DAY_KEY&&PUNCH_DAY_KEY!==indiaDay)refresh(false).catch(()=>{});
+  }
+});
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeSidebar();if(!$('passwordModal').classList.contains('hidden'))closePasswordModal();if($('salaryReplaceModal').classList.contains('open'))resolveSalaryReplace(false);}
+});
+setInterval(()=>{if(TOKEN)refreshNotifications();},3000);
+window.addEventListener('focus',()=>{if(TOKEN)refreshNotifications();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TOKEN)refreshNotifications();});
+window.addEventListener('load',async()=>{
+  const saved=sessionStorage.getItem('HRMS_TOKEN');
+  if(!saved)return;
+
+  TOKEN=saved;
+  ROLE=sessionStorage.getItem('HRMS_ROLE')||'';
+
+  $('loginPage').classList.add('hidden');
+  $('appPage').classList.remove('hidden');
+  $('employeeNav').classList.toggle('hidden',ROLE==='ADMIN');
+  $('adminNav').classList.toggle('hidden',ROLE!=='ADMIN');
+
+  try{
+    await refresh();
+  }catch(e){}
+});
+</script>
+
+</body>
+</html>
