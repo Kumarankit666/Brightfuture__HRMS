@@ -11,7 +11,7 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '30mb' }));
 
-const PORT = Number(process.env.API_PORT || process.env.PORT || 3001);
+const PORT = Number(process.env.PORT || process.env.API_PORT || 3001);
 const SECRET = process.env.JWT_SECRET;
 if (!SECRET) throw new Error('JWT_SECRET is missing in .env');
 
@@ -1464,7 +1464,7 @@ if (process.env.SEED_ADMIN === 'true') {
   }
 }
 
-const apiServer = app.listen(PORT, '127.0.0.1', () => {
+const apiServer = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Bright Future HRMS API running at http://127.0.0.1:${PORT}`);
 });
 apiServer.on('error', error => {

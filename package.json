@@ -1,3 +1,4 @@
+
 {
   "name": "bright-future-hrms-local",
   "private": true,
@@ -6,6 +7,7 @@
   "scripts": {
     "dev": "concurrently \"npm:server\" \"npm:vite\"",
     "server": "node server/index.js",
+    "start": "node server/index.js",
     "vite": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1"
