@@ -164,8 +164,9 @@
     .password-hint{font-size:11px;color:var(--muted);margin-top:8px}
     @media(max-width:680px){
       .app{display:block}
-      #appSidebar{position:fixed;top:0;right:0;left:auto;bottom:0;width:min(82vw,300px);height:100dvh;padding:22px 16px;display:flex;flex-direction:column;align-items:stretch;gap:5px;overflow-y:auto;overflow-x:hidden;z-index:1201;background:rgba(23,28,53,.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:-12px 0 35px rgba(0,0,0,.10);transform:translateX(110%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
-      body.menu-open aside{transform:translateX(0)}
+      #appSidebar{position:fixed;top:0;right:0;left:auto;bottom:0;width:min(82vw,300px);height:100dvh;padding:22px 16px;display:flex;flex-direction:column;align-items:stretch;gap:5px;overflow-y:auto;overflow-x:hidden;z-index:1201;background:rgba(23,28,53,.58);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:-12px 0 35px rgba(0,0,0,.10);transform:translate3d(110%,0,0) !important;transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+      body.menu-open #appSidebar{
+      transform:translate3d(0,0,0) !important;}
       .sidebar-scrim{display:block;position:fixed;inset:0;z-index:1200;background:transparent;opacity:0;pointer-events:none;transition:opacity .25s ease}
       body.menu-open .sidebar-scrim{opacity:1;pointer-events:auto}
       aside .brand{font-size:22px;margin:4px 10px 22px}
@@ -406,7 +407,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
 <!-- APPLICATION -->
 <div id="appPage" class="app hidden">
 
-  <aside id="appSidebar">
+  <aside id="appSidebar" onclick="if(event.target.closest('.nav')) closeSidebar()">
     <div class="brand"><img class="brand-logo" src="/Logo.png" alt="Bright Future Logo"><div class="brand-copy"><strong>Bright Future</strong><small>HRMS</small></div></div>
 
     <div id="employeeNav">
@@ -616,7 +617,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
         <div class="form-grid">
           <div><label>Employee Code *</label><input id="newEmpCode" placeholder="e.g. BFG018"></div>
           <div><label>Employee Name *</label><input id="newEmpName" placeholder="Full name"></div>
-          <div><label>Center / Location</label><input id="newEmpLocation" placeholder="Sasaram"></div>
+          <div><label>Center / Location</label><input id="newEmpLocation" placeholder="Gaya"></div>
           <div><label>Designation</label><input id="newEmpDesignation" placeholder="Designation"></div>
           <div><label>Initial Password</label><div class="input-row"><input id="newEmpPassword" type="password" value="ChangeMe@123" autocomplete="new-password"><button class="secondary" type="button" onclick="togglePassword('newEmpPassword',this)">Show</button></div></div>
           <div class="form-actions"><button class="primary" type="button" onclick="createLocalEmployee(this)">Add Employee</button></div>
