@@ -8,7 +8,21 @@ import { readFile } from 'node:fs/promises';
 import { pool, initDb } from './db.js';
 
 const app = express();
-app.use(cors());
+
+const allowedOrigins = [
+  'https://brightfuture-hrms.vercel.app'
+];
+
+app.use(cors({
+  origin: allowedOrigins,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: false,
+  optionsSuccessStatus: 204
+}));
+
+app.options(/.*/, cors());
+
 app.use(express.json({ limit: '30mb' }));
 
 const PORT = Number(process.env.PORT || process.env.API_PORT || 3001);
