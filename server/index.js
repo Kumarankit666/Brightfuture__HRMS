@@ -33,6 +33,7 @@ const q = (sql, params = []) => pool.query(sql, params);
 const ok = data => ({ success: true, data });
 const fail = (res, status, error) => res.status(status).json({ success: false, error });
 const isAdmin = u => u?.role === 'ADMIN';
+const isManager = u => u?.role === 'MANAGER';
 const clean = v => String(v ?? '').trim();
 const num = (v, fallback = 0) => {
   const n = Number(v);
@@ -81,6 +82,22 @@ function monthRange(month) {
   const start = new Date(Date.UTC(y, m - 2, 26));
   return { start: dateOnly(start), end: dateOnly(end) };
 }
+function salaryCycleKeyForDate(value) {
+  const d = dateOnly(value);
+  if (!d) return '';
+  const [year, month, day] = d.split('-').map(Number);
+  let y = year, m = month;
+  if (day >= 26) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+function salaryCycleBounds(key) {
+  if (!/^\d{4}-\d{2}$/.test(key || '')) throw new Error('Invalid salary cycle month');
+  const [y,m] = key.split('-').map(Number);
+  const start = new Date(Date.UTC(y, m - 2, 26)).toISOString().slice(0,10);
+  const end = new Date(Date.UTC(y, m - 1, 25)).toISOString().slice(0,10);
+  return { start, end };
+}
+
 function indiaToday() {
   // Build YYYY-MM-DD from timezone parts; avoids locale-dependent date strings.
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -144,6 +161,17 @@ async function audit(username, action, details = {}) {
 async function notify(employeeCode, type, message) {
   await q(`INSERT INTO notifications(employee_code,notification_type,message)
            VALUES($1,$2,$3)`, [employeeCode || null, type, message]);
+}
+async function notifyApproverForEmployee(employeeCode, type, message) {
+  const manager = await q(`SELECT r.manager_employee_code FROM employee_reporting r
+    JOIN employees m ON m.employee_code=r.manager_employee_code AND m.active=true
+    WHERE r.employee_code=$1 LIMIT 1`, [employeeCode]);
+  if (manager.rowCount) {
+    await notify(manager.rows[0].manager_employee_code, type, message);
+    return 'MANAGER';
+  }
+  await notify(null, type, message);
+  return 'ADMIN';
 }
 async function employeeName(code) {
   const r = await q('SELECT employee_name FROM employees WHERE employee_code=$1', [code]);
@@ -227,9 +255,8 @@ async function calculatePaidDays(employeeCode, month, options = {}) {
     SELECT week_off_day,effective_from FROM weekoff_master
     WHERE employee_code=$1 AND active=true AND effective_from <= $2::date
     ORDER BY effective_from ASC,id ASC`, [employeeCode, end]);
-  const comp = await q(`
-    SELECT COALESCE(SUM(balance),0) AS balance FROM compoff_ledger
-    WHERE employee_code=$1 AND status='Active'`, [employeeCode]);
+  // Comp-Off balance is a leave entitlement, not an attendance day.
+  // Approved Comp-Off leave is already counted through leave_requests above.
   let present = 0, half = 0, approvedLeave = 0, weekOff = 0;
   const daily = [];
   for (let dt = new Date(start + 'T00:00:00Z'); dt <= new Date(end + 'T00:00:00Z'); dt.setUTCDate(dt.getUTCDate() + 1)) {
@@ -237,7 +264,7 @@ async function calculatePaidDays(employeeCode, month, options = {}) {
     const punch = attendance.get(d);
     const weekday = dt.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
     const leave = leaves.rows.find(x => d >= dateOnly(x.from_date) && d <= dateOnly(x.to_date));
-    let status = d <= indiaToday() ? 'Absent' : 'Not Marked', paid = 0;
+    let status = (sourceDates.has(d) && d <= indiaToday()) ? 'Absent' : 'Not Marked', paid = 0;
     if (punch && punch.hours >= 9) { status = 'Present'; paid = 1; present++; }
     else if (punch && punch.hours > 4.3) { status = 'Half Day'; paid = 0.5; half++; }
     else if (leave) { status = leave.leave_type || 'Leave'; paid = 1; approvedLeave++; }
@@ -257,10 +284,164 @@ async function calculatePaidDays(employeeCode, month, options = {}) {
       isApprovedLeave: Boolean(leave) && !(punch && punch.hours > 4.3)
     });
   }
-  const compBalance = num(comp.rows[0]?.balance);
-  const paidDays = Math.min(totalDays, daily.reduce((s, x) => s + x.paid, 0) + compBalance);
+  const compBalance = 0;
+  const paidDays = Math.min(totalDays, daily.reduce((s, x) => s + x.paid, 0));
   return { start, end, totalDays, paidDays, present, half, approvedLeave, weekOff, compBalance, daily };
 }
+
+
+
+
+
+
+async function processEarnedLeaveCredits() {
+  const today = indiaToday();
+
+  const result = await q(`
+    INSERT INTO earned_leave_ledger
+      (employee_code, credit_date, credit, remarks)
+
+    SELECT
+      e.employee_code,
+      months.month_start::date,
+
+      CASE
+        WHEN months.month_start::date =
+             date_trunc('month', e.joining_date)::date
+         AND EXTRACT(DAY FROM e.joining_date) BETWEEN 11 AND 25
+        THEN 1
+        ELSE 2
+      END,
+
+      CASE
+        WHEN months.month_start::date =
+             date_trunc('month', e.joining_date)::date
+         AND EXTRACT(DAY FROM e.joining_date) BETWEEN 11 AND 25
+        THEN 'Joining cycle EL credit (1 EL)'
+        ELSE 'Automatic monthly EL credit (2 EL)'
+      END
+
+    FROM employees e
+
+    CROSS JOIN LATERAL generate_series(
+      GREATEST(
+        DATE '2027-01-01',
+        CASE
+          WHEN EXTRACT(DAY FROM e.joining_date) >= 26
+          THEN (date_trunc('month', e.joining_date) + INTERVAL '1 month')::date
+          ELSE date_trunc('month', e.joining_date)::date
+        END
+      ),
+      date_trunc('month', $1::date)::date,
+      INTERVAL '1 month'
+    ) AS months(month_start)
+
+    WHERE e.active = TRUE
+      AND e.joining_date IS NOT NULL
+      AND e.joining_date::date <= $1::date
+
+    ON CONFLICT(employee_code, credit_date) DO NOTHING
+
+    RETURNING id
+  `, [today]);
+
+  return result.rowCount;
+}
+
+
+
+
+async function processPendingCompOff() {
+  const today = indiaToday();
+
+  // Only completed dates are evaluated; today's shift may not be finished.
+  const datesResult = await q(`
+    SELECT DISTINCT
+      ap.employee_code,
+      (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date AS worked_date
+    FROM attendance_punches ap
+    JOIN employees e ON e.employee_code=ap.employee_code
+    WHERE e.active=TRUE
+      AND (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date >= DATE '2027-01-01'
+      AND (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date <= $1::date
+      AND ap.punch_type IN ('IN','OUT')
+    ORDER BY worked_date, ap.employee_code
+  `, [today]);
+
+  let processed = 0;
+
+  for (const item of datesResult.rows) {
+    const code = item.employee_code;
+    const workedDate = dateOnly(item.worked_date);
+
+    const schedule = await q(`
+      SELECT week_off_day
+      FROM weekoff_master
+      WHERE employee_code=$1
+        AND active=TRUE
+        AND effective_from <= $2::date
+      ORDER BY effective_from DESC, id DESC
+      LIMIT 1
+    `, [code, workedDate]);
+
+    if (!schedule.rowCount) continue;
+
+    const weekday = new Date(workedDate + 'T00:00:00Z')
+      .toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' });
+
+    if (weekday.toLowerCase() !==
+        String(schedule.rows[0].week_off_day).toLowerCase()) continue;
+
+    const punchDays = await getPunchDays(code, workedDate, workedDate);
+    const day = punchDays.find(x => dateOnly(x.d) === workedDate);
+
+    // Require a complete paired IN/OUT and at least 8 working hours.
+    if (!day || !day.check_in || !day.check_out || num(day.hours) < 8) continue;
+
+    const inserted = await q(`
+      INSERT INTO compoff_requests(employee_code,worked_date,credit,status)
+      VALUES($1,$2::date,1,'Pending')
+      ON CONFLICT(employee_code,worked_date) DO NOTHING
+      RETURNING id
+    `, [code, workedDate]);
+
+    if (inserted.rowCount) {
+      processed++;
+      await notifyApproverForEmployee(code, 'COMPOFF_APPROVAL',
+        `Comp-Off approval required for ${await employeeName(code)} (${code}), worked weekly-off date ${workedDate}.`);
+      await notify(code,'COMPOFF_PENDING',`Your Comp-Off request for ${workedDate} is pending approval.`);
+    }
+  }
+
+  // Expire unused credits after their 60-day validity.
+  await q(`
+    UPDATE compoff_ledger
+    SET status='Expired', balance=0
+    WHERE status='Active' AND expires_on IS NOT NULL
+      AND expires_on < $1::date AND balance > 0
+  `, [today]);
+  await q(`
+    UPDATE compoff_opening_ledger
+    SET status='Expired', balance=0
+    WHERE status='Active' AND expires_on < $1::date AND balance > 0
+  `, [today]);
+
+  return processed;
+}
+
+async function processAutomaticLeaveAndCompOff() {
+  const earnedLeaveCredits = await processEarnedLeaveCredits();
+  const compOffCredits = await processPendingCompOff();
+
+  if (earnedLeaveCredits || compOffCredits) {
+    console.log(
+      `Automatic leave processing: EL credits=${earnedLeaveCredits}, Comp-Off credits=${compOffCredits}`
+    );
+  }
+
+  return { earnedLeaveCredits, compOffCredits };
+}
+
 
 async function getDashboard(user) {
   const employeesResult = await q(`
@@ -375,6 +556,106 @@ async function getDashboard(user) {
     };
   }
 
+  if (isManager(user)) {
+    const code = user.employeeCode;
+    const teamResult = await q(`
+      SELECT e.employee_code AS code, e.employee_name AS name, e.location, e.designation,
+        COALESCE(w.week_off_day,'Not Set') AS "weekOffDay",
+        CASE WHEN e.active THEN 'YES' ELSE 'NO' END AS active
+      FROM employee_reporting r
+      JOIN employees e ON e.employee_code=r.employee_code
+      LEFT JOIN LATERAL (
+        SELECT week_off_day FROM weekoff_master wm
+        WHERE wm.employee_code=e.employee_code AND wm.active=true
+          AND wm.effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        ORDER BY wm.effective_from DESC, wm.id DESC LIMIT 1
+      ) w ON true
+      WHERE r.manager_employee_code=$1 AND e.active=true
+      ORDER BY e.employee_name`, [code]);
+    const teamCodes = teamResult.rows.map(x => x.code);
+    const teamBalancesResult = await q(`
+      SELECT e.employee_code AS code,e.employee_name AS name,e.location,
+        COALESCE((SELECT lb.opening_balance FROM leave_balance_master lb
+          WHERE lb.employee_code=e.employee_code AND lb.leave_type='Earned Leave'
+            AND lb.active=true AND lb.effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+          ORDER BY lb.effective_from DESC,lb.updated_at DESC LIMIT 1),0)
+        + COALESCE((SELECT SUM(el.credit) FROM earned_leave_ledger el
+          WHERE el.employee_code=e.employee_code
+            AND el.credit_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date),0) AS "earnedLeave",
+        COALESCE((SELECT SUM(x.balance) FROM (
+          SELECT cl.balance,cl.expires_on FROM compoff_ledger cl
+          WHERE cl.employee_code=e.employee_code AND cl.status='Active'
+          UNION ALL
+          SELECT ol.balance,ol.expires_on FROM compoff_opening_ledger ol
+          WHERE ol.employee_code=e.employee_code AND ol.status='Active'
+            AND ol.effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        ) x WHERE x.expires_on IS NULL OR x.expires_on >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date),0) AS "compOff"
+      FROM employee_reporting r JOIN employees e ON e.employee_code=r.employee_code
+      WHERE r.manager_employee_code=$1 AND e.active=true
+      ORDER BY e.employee_name`, [code]);
+    const teamLeaves = await q(`
+      SELECT l.request_id::text AS id,l.employee_code AS code,e.employee_name AS name,
+        to_char(l.from_date,'YYYY-MM-DD') AS "from",to_char(l.to_date,'YYYY-MM-DD') AS "to",
+        l.leave_type AS type,l.reason,l.status,l.review_remarks AS remarks
+      FROM leave_requests l JOIN employees e USING(employee_code)
+      JOIN employee_reporting r ON r.employee_code=l.employee_code
+      WHERE r.manager_employee_code=$1 ORDER BY l.applied_at DESC`, [code]);
+    const teamCorrections = await q(`
+      SELECT c.request_id::text AS id,c.employee_code AS code,e.employee_name AS name,
+        to_char(c.attendance_date,'YYYY-MM-DD') AS date,
+        to_char(c.requested_in_time,'HH24:MI:SS') AS "inTime",
+        to_char(c.requested_out_time,'HH24:MI:SS') AS "outTime",
+        c.reason,c.status,c.review_remarks AS remarks
+      FROM attendance_corrections c JOIN employees e USING(employee_code)
+      JOIN employee_reporting r ON r.employee_code=c.employee_code
+      WHERE r.manager_employee_code=$1 ORDER BY c.applied_at DESC`, [code]);
+    const today = indiaToday();
+    const teamCompOff = await q(`
+      SELECT cr.id::text AS id,cr.employee_code AS code,e.employee_name AS name,
+        to_char(cr.worked_date,'YYYY-MM-DD') AS "workedDate",cr.credit,cr.status,
+        cr.review_remarks AS remarks
+      FROM compoff_requests cr JOIN employees e USING(employee_code)
+      JOIN employee_reporting r ON r.employee_code=cr.employee_code
+      WHERE r.manager_employee_code=$1 ORDER BY cr.created_at DESC`,[code]);
+    const teamAttendance = await q(`
+      SELECT e.employee_code AS code,e.employee_name AS name,e.location,e.designation,
+        COALESCE(w.week_off_day,'Not Set') AS "weekOffDay",
+        MIN(ap.punched_at) FILTER (WHERE ap.punch_type='IN') AS in_at,
+        MAX(ap.punched_at) FILTER (WHERE ap.punch_type='OUT') AS out_at
+      FROM employee_reporting r JOIN employees e ON e.employee_code=r.employee_code
+      LEFT JOIN attendance_punches ap ON ap.employee_code=e.employee_code
+        AND (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date=$2::date
+      LEFT JOIN LATERAL (
+        SELECT week_off_day FROM weekoff_master wm
+        WHERE wm.employee_code=e.employee_code AND wm.active=true
+          AND wm.effective_from <= $2::date
+        ORDER BY wm.effective_from DESC,wm.id DESC LIMIT 1
+      ) w ON true
+      WHERE r.manager_employee_code=$1 AND e.active=true
+      GROUP BY e.employee_code,e.employee_name,e.location,e.designation,w.week_off_day ORDER BY e.employee_name`, [code,today]);
+    const attendance = teamAttendance.rows.map(x => ({
+      ...x,
+      inTime: x.in_at ? new Date(x.in_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '-',
+      outTime: x.out_at ? new Date(x.out_at).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit'}) : '-'
+    }));
+    const notifications = await q(`
+      SELECT id,notification_type AS type,employee_code AS code,message,status,
+        to_char(created_at AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD HH24:MI') AS date
+      FROM notifications WHERE employee_code IS NULL OR employee_code=$1
+      ORDER BY created_at DESC LIMIT 100`, [code]);
+    // Load the manager's own employee dashboard data as well as the team workspace.
+    // This keeps personal attendance/leave/Comp-Off/salary data scoped to the manager.
+    const personal = await getDashboard({ ...user, role: 'EMPLOYEE' });
+    return {
+      ...personal,
+      role:'MANAGER', employeeCode:code, employeeName:(await employeeName(code)),
+      team:teamResult.rows, teamAttendance:attendance, teamBalances:teamBalancesResult.rows,
+      teamLeaves:teamLeaves.rows, teamCorrections:teamCorrections.rows, compoffRequests:teamCompOff.rows,
+      notifications:notifications.rows, totalTeam:teamResult.rowCount,
+      todayPresent:attendance.filter(x=>x.inTime!=='-').length
+    };
+  }
+
   const code = user.employeeCode;
   const emp = employees.find(e => e.code === code) || {};
   const todayIndia = indiaToday();
@@ -397,15 +678,98 @@ async function getDashboard(user) {
     isApprovedLeave: Boolean(d.isApprovedLeave),
     compOffGenerated: false
   }));
+ 
   const balances = await q(`
-    SELECT DISTINCT ON (leave_type) leave_type,opening_balance FROM leave_balance_master
-    WHERE employee_code=$1 AND active=true AND effective_from <= CURRENT_DATE
-    ORDER BY leave_type,effective_from DESC,updated_at DESC`, [code]);
-  const comp = await q(`SELECT COALESCE(SUM(balance),0) AS balance FROM compoff_ledger WHERE employee_code=$1 AND status='Active'`, [code]);
-  const leaveBalances = Object.fromEntries(balances.rows.filter(x=>x.leave_type!=='Comp-Off').map(x => [x.leave_type, num(x.opening_balance)]));
-  const compOpening = balances.rows.filter(x=>x.leave_type==='Comp-Off').reduce((sum,x)=>sum+num(x.opening_balance),0);
-  leaveBalances['Comp-Off'] = num(comp.rows[0]?.balance) + compOpening;
-  const types = [...new Set([...balances.rows.map(x => x.leave_type), 'Earned Leave'])];
+    SELECT DISTINCT ON (leave_type)
+      leave_type, opening_balance
+    FROM leave_balance_master
+    WHERE employee_code = $1
+      AND active = true
+      AND effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+      AND LOWER(REPLACE(leave_type, '-', '')) <> 'compoff'
+    ORDER BY leave_type, effective_from DESC, updated_at DESC
+  `, [code]);
+
+  const comp = await q(`
+    SELECT
+      COALESCE(SUM(credit), 0) AS credit,
+      COALESCE(SUM(used), 0) AS used,
+      COALESCE(SUM(balance), 0) AS balance
+    FROM (
+      SELECT credit, used, balance
+      FROM compoff_ledger
+      WHERE employee_code = $1
+        AND status = 'Active'
+        AND (expires_on IS NULL OR expires_on >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
+
+      UNION ALL
+
+      SELECT credit, used, balance
+      FROM compoff_opening_ledger
+      WHERE employee_code = $1
+        AND status = 'Active'
+        AND effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+        AND expires_on >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+    ) AS all_compoff
+  `, [code]);
+
+  const elLedger = await q(`
+    SELECT COALESCE(SUM(credit), 0) AS credit
+    FROM earned_leave_ledger
+    WHERE employee_code = $1
+      AND credit_date <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date
+  `, [code]);
+
+  const approvedUsed = await q(`
+    SELECT leave_type,
+      COALESCE(SUM(
+        LEAST(to_date, (NOW() AT TIME ZONE 'Asia/Kolkata')::date)
+        - GREATEST(from_date, DATE '1900-01-01') + 1
+      ), 0) AS used
+    FROM leave_requests
+    WHERE employee_code = $1
+      AND status ILIKE 'approved'
+      AND to_date >= date_trunc('month', (NOW() AT TIME ZONE 'Asia/Kolkata'))::date
+    GROUP BY leave_type
+  `, [code]);
+
+  const openingByType = Object.fromEntries(
+    balances.rows.map(x => [x.leave_type, num(x.opening_balance)])
+  );
+
+  const usedByType = Object.fromEntries(
+    approvedUsed.rows.map(x => [x.leave_type, num(x.used)])
+  );
+
+  const elOpening = num(openingByType['Earned Leave']);
+
+  const elAvailable = Math.max(
+    0,
+    elOpening +
+    num(elLedger.rows[0]?.credit) -
+    num(usedByType['Earned Leave'])
+  );
+
+  const compCredit = num(comp.rows[0]?.credit);
+  const compUsed = num(comp.rows[0]?.used);
+  const compAvailable = Math.max(0, num(comp.rows[0]?.balance));
+
+  const leaveBalances = {
+    'Earned Leave': {
+      allocation: elOpening + num(elLedger.rows[0]?.credit),
+      used: num(usedByType['Earned Leave']),
+      pending: 0,
+      available: elAvailable
+    },
+    'Comp-Off': {
+      allocation: compCredit,
+      used: compUsed,
+      pending: 0,
+      available: compAvailable
+    }
+  };
+
+  const types = ['Earned Leave'];
   return {
     role: 'EMPLOYEE', employeeCode: code, employeeName: emp.name || code,
     notifications: notificationResult.rows,
@@ -537,12 +901,12 @@ app.post('/api', async (req, res) => {
     if (action === 'login') {
       const r = await q(`
         SELECT username,password_hash,role,employee_code
-        FROM app_users WHERE lower(username)=lower($1) AND active=true`, [clean(p.username)]);
+        FROM app_users WHERE LOWER(TRIM(username)) = LOWER(TRIM($1)) AND active=true`, [clean(p.username)]);
       if (!r.rowCount || !(await bcrypt.compare(String(p.password || ''), r.rows[0].password_hash))) {
         return fail(res, 401, 'Invalid username or password');
       }
       const u = r.rows[0];
-      await q('UPDATE app_users SET last_login_at=NOW() WHERE id=(SELECT id FROM app_users WHERE username=$1)', [u.username]);
+      await q('UPDATE app_users SET last_login_at=NOW() WHERE id=(SELECT id FROM app_users WHERE LOWER(TRIM(username))=LOWER(TRIM($1)) LIMIT 1)', [u.username]);
       const name = u.role === 'ADMIN' ? 'Administrator' : await employeeName(u.employee_code);
       await audit(u.username, 'LOGIN', { employeeCode: u.employee_code });
       return res.json(ok({
@@ -558,6 +922,89 @@ app.post('/api', async (req, res) => {
     const user = authFromRequest(req);
     if (action === 'logout') return res.json(ok(true));
     if (action === 'refresh' || action === 'dashboard') return res.json(ok(await getDashboard(user)));
+
+    if (action === 'managerAttendanceReport') {
+      if (!isManager(user)) return fail(res,403,'Manager access required');
+      const month = clean(p.month);
+      if (!/^\d{4}-\d{2}$/.test(month)) return fail(res,400,'Select a valid salary cycle month.');
+      const employeeCode = clean(p.employeeCode || 'ALL');
+      const cycle = monthRange(month);
+      const team = await q(`SELECT e.employee_code AS code,e.employee_name AS name,e.location,e.designation
+        FROM employee_reporting r JOIN employees e ON e.employee_code=r.employee_code
+        WHERE r.manager_employee_code=$1 AND e.active=true
+          AND ($2='ALL' OR e.employee_code=$2) ORDER BY e.employee_name`,[user.employeeCode,employeeCode]);
+      if (employeeCode!=='ALL' && !team.rowCount) return fail(res,403,'Selected employee is not in your reporting team.');
+      const rows=[]; const dailyDetails=[];
+      for (const emp of team.rows) {
+        const calc=await calculatePaidDays(emp.code,month);
+        rows.push({code:emp.code,name:emp.name,location:emp.location||'-',designation:emp.designation||'-',
+          present:calc.present,leaveApproved:calc.approvedLeave,weekOff:calc.weekOff,
+          compOffGenerated:0,absent:calc.daily.filter(x=>x.status==='Absent').length,
+          halfDay:calc.half,paidDays:calc.paidDays});
+        if(employeeCode!=='ALL') dailyDetails.push(...calc.daily.map(d=>({...d,code:emp.code,name:emp.name})));
+      }
+      return res.json(ok({selectedMonth:month,selectedEmployee:employeeCode,cycleStart:cycle.start,cycleEnd:cycle.end,
+        employeeOptions:team.rows,rows,dailyDetails,totals:rows.reduce((a,x)=>({paidDays:a.paidDays+x.paidDays}),{paidDays:0})}));
+    }
+
+    if (action === 'managerManagement') {
+      requireAdmin(user);
+      const managers = await q(`
+        SELECT u.employee_code AS code,e.employee_name AS name,e.location
+        FROM app_users u JOIN employees e ON e.employee_code=u.employee_code
+        WHERE u.role='MANAGER' AND u.active=true AND e.active=true
+        ORDER BY e.employee_name`);
+      const employees = await q(`
+        SELECT e.employee_code AS code,e.employee_name AS name,e.location,e.designation,
+          u.role, r.manager_employee_code AS "managerCode",
+          me.employee_name AS "managerName"
+        FROM employees e
+        LEFT JOIN app_users u ON u.employee_code=e.employee_code
+        LEFT JOIN employee_reporting r ON r.employee_code=e.employee_code
+        LEFT JOIN employees me ON me.employee_code=r.manager_employee_code
+        WHERE e.active=true ORDER BY e.employee_name`);
+      return res.json(ok({managers:managers.rows,employees:employees.rows}));
+    }
+
+    if (action === 'managerSetRole') {
+      requireAdmin(user);
+      const code=clean(p.employeeCode), makeManager=Boolean(p.makeManager);
+      if(!code) return fail(res,400,'Employee Code is required');
+      const emp=await q(`SELECT employee_code FROM employees WHERE employee_code=$1 AND active=true`,[code]);
+      if(!emp.rowCount) return fail(res,404,'Active employee not found');
+      const userRow=await q(`UPDATE app_users SET role=$2 WHERE employee_code=$1 RETURNING username`,[code,makeManager?'MANAGER':'EMPLOYEE']);
+      if(!userRow.rowCount) return fail(res,404,'Login account not found for this employee');
+      if(!makeManager) {
+        await q(`DELETE FROM employee_reporting WHERE manager_employee_code=$1`,[code]);
+      }
+      await audit(user.username,'MANAGER_ROLE_CHANGED',{employeeCode:code,role:makeManager?'MANAGER':'EMPLOYEE'});
+      return res.json(ok({employeeCode:code,role:makeManager?'MANAGER':'EMPLOYEE'}));
+    }
+
+    if (action === 'managerAssign') {
+      requireAdmin(user);
+      const employeeCode=clean(p.employeeCode), managerCode=clean(p.managerEmployeeCode);
+      if(!employeeCode) return fail(res,400,'Employee Code is required');
+      if(!managerCode) {
+        await q(`DELETE FROM employee_reporting WHERE employee_code=$1`,[employeeCode]);
+        await audit(user.username,'MANAGER_UNASSIGNED',{employeeCode});
+        return res.json(ok({employeeCode,managerEmployeeCode:null}));
+      }
+      if(employeeCode===managerCode) return fail(res,400,'An employee cannot report to themselves');
+      const manager=await q(`SELECT 1 FROM app_users u JOIN employees e ON e.employee_code=u.employee_code WHERE u.employee_code=$1 AND u.role='MANAGER' AND u.active=true AND e.active=true`,[managerCode]);
+      if(!manager.rowCount) return fail(res,400,'Selected reporting manager is not active or does not have Manager role');
+      const employee=await q(`SELECT 1 FROM employees WHERE employee_code=$1 AND active=true`,[employeeCode]);
+      if(!employee.rowCount) return fail(res,404,'Active employee not found');
+      await q(`
+        INSERT INTO employee_reporting(employee_code,manager_employee_code,assigned_by)
+        VALUES($1,$2,$3)
+        ON CONFLICT(employee_code) DO UPDATE SET
+          manager_employee_code=EXCLUDED.manager_employee_code,
+          assigned_by=EXCLUDED.assigned_by,assigned_at=NOW()
+      `,[employeeCode,managerCode,user.username]);
+      await audit(user.username,'MANAGER_ASSIGNED',{employeeCode,managerEmployeeCode:managerCode});
+      return res.json(ok({employeeCode,managerEmployeeCode:managerCode}));
+    }
 
     if (action === 'addEmployee') {
       requireAdmin(user);
@@ -586,18 +1033,41 @@ app.post('/api', async (req, res) => {
     if (action === 'updateEmployeeMaster') {
       requireAdmin(user);
       const code = clean(p.employeeCode), field = clean(p.field);
+      if (!code) return fail(res, 400, 'Employee Code is required');
+
+      let resultValue = p.value;
       if (field.toLowerCase() === 'active') {
         const active = ['YES', 'TRUE', 'ACTIVE'].includes(clean(p.value).toUpperCase());
-        await q('UPDATE employees SET active=$2,updated_at=NOW() WHERE employee_code=$1', [code, active]);
+        const r = await q('UPDATE employees SET active=$2,updated_at=NOW() WHERE employee_code=$1 RETURNING employee_code', [code, active]);
+        if (!r.rowCount) return fail(res, 404, 'Employee not found');
         await q('UPDATE app_users SET active=$2 WHERE employee_code=$1', [code, active]);
+        resultValue = active ? 'YES' : 'NO';
+      } else if (['name', 'employee name'].includes(field.toLowerCase())) {
+        const name = clean(p.value);
+        if (!name) return fail(res, 400, 'Employee Name cannot be blank');
+        const r = await q('UPDATE employees SET employee_name=$2,updated_at=NOW() WHERE employee_code=$1 RETURNING employee_code', [code, name]);
+        if (!r.rowCount) return fail(res, 404, 'Employee not found');
+        resultValue = name;
       } else if (['location', 'center location'].includes(field.toLowerCase())) {
-        await q('UPDATE employees SET location=$2,updated_at=NOW() WHERE employee_code=$1', [code, clean(p.value)]);
+        const location = clean(p.value);
+        const r = await q('UPDATE employees SET location=$2,updated_at=NOW() WHERE employee_code=$1 RETURNING employee_code', [code, location || null]);
+        if (!r.rowCount) return fail(res, 404, 'Employee not found');
+        resultValue = location;
       } else if (field.toLowerCase() === 'designation') {
-        await q('UPDATE employees SET designation=$2,updated_at=NOW() WHERE employee_code=$1', [code, clean(p.value)]);
+        const designation = clean(p.value);
+        const r = await q('UPDATE employees SET designation=$2,updated_at=NOW() WHERE employee_code=$1 RETURNING employee_code', [code, designation || null]);
+        if (!r.rowCount) return fail(res, 404, 'Employee not found');
+        resultValue = designation;
       } else if (field.toLowerCase() === 'department') {
-        await q('UPDATE employees SET department=$2,updated_at=NOW() WHERE employee_code=$1', [code, clean(p.value)]);
+        const department = clean(p.value);
+        const r = await q('UPDATE employees SET department=$2,updated_at=NOW() WHERE employee_code=$1 RETURNING employee_code', [code, department || null]);
+        if (!r.rowCount) return fail(res, 404, 'Employee not found');
+        resultValue = department;
+      } else {
+        return fail(res, 400, 'Unsupported employee field');
       }
-      return res.json(ok({ value: p.value }));
+      await audit(user.username, 'UPDATE_EMPLOYEE_MASTER', { employeeCode: code, field, value: resultValue });
+      return res.json(ok({ value: resultValue }));
     }
 
     if (action === 'leave') {
@@ -606,11 +1076,24 @@ app.post('/api', async (req, res) => {
       await ensureEmployee(code);
       if (await isAttendanceFrozen(code)) return fail(res,423,'Your attendance is frozen by Admin. Leave and attendance correction requests are currently disabled.');
       const from = clean(p.from || p.fromDate), to = clean(p.to || p.toDate), type = clean(p.type || p.leaveType);
-      if (!from || !to || !type || to < from) return fail(res, 400, 'Valid leave dates and leave type are required');
+      const normalizedType = type.toLowerCase().replace(/[\s-]/g, '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || !validDateParts(...from.split('-').map(Number)) || !validDateParts(...to.split('-').map(Number)) || to < from)
+        return fail(res, 400, 'Valid From and To dates are required (YYYY-MM-DD).');
+      if (!['earnedleave','compoff'].includes(normalizedType)) return fail(res, 400, 'Only Earned Leave and Comp-Off are allowed.');
+      const leaveDays = daysInclusive(from, to);
+      if (normalizedType === 'compoff') {
+        const available = await q(`SELECT COALESCE(SUM(balance),0) AS balance FROM (
+          SELECT balance FROM compoff_ledger WHERE employee_code=$1 AND status='Active' AND (expires_on IS NULL OR expires_on >= $2::date)
+          UNION ALL
+          SELECT balance FROM compoff_opening_ledger WHERE employee_code=$1 AND status='Active'
+            AND effective_from <= $2::date AND expires_on >= $2::date
+        ) x`, [code, indiaToday()]);
+        if (num(available.rows[0]?.balance) < leaveDays) return fail(res, 400, `Insufficient Comp-Off balance. Available: ${num(available.rows[0]?.balance)} day(s); requested: ${leaveDays}.`);
+      }
       const r = await q(`
         INSERT INTO leave_requests(employee_code,from_date,to_date,leave_type,reason)
         VALUES($1,$2,$3,$4,$5) RETURNING request_id`, [code, from, to, type, p.reason || null]);
-      await notify(null, 'LEAVE_REQUEST', `${await employeeName(code)} (${code}) submitted a ${type} leave request.`);
+      await notifyApproverForEmployee(code, 'LEAVE_REQUEST', `${await employeeName(code)} (${code}) submitted a ${type} leave request.`);
       await audit(user.username, 'LEAVE_APPLIED', { requestId: r.rows[0].request_id });
       return res.json(ok(true));
     }
@@ -731,41 +1214,168 @@ app.post('/api', async (req, res) => {
 
     if (action === 'adminLeaveBalances') {
       requireAdmin(user);
-      const r = await q(`SELECT lb.id,lb.employee_code AS "employeeCode",e.employee_name AS "employeeName",
-        lb.leave_type AS "leaveType",lb.opening_balance AS "openingBalance",
-        to_char(lb.effective_from,'YYYY-MM-DD') AS "effectiveFrom",lb.active
+      const r = await q(`
+        SELECT lb.id,lb.employee_code AS "employeeCode",e.employee_name AS "employeeName",
+          lb.leave_type AS "leaveType",lb.opening_balance AS "openingBalance",
+          to_char(lb.effective_from,'YYYY-MM-DD') AS "effectiveFrom",lb.active
         FROM leave_balance_master lb JOIN employees e USING(employee_code)
-        WHERE e.active=true ORDER BY e.employee_name,lb.leave_type,lb.effective_from DESC`);
+        WHERE e.active=true AND LOWER(REPLACE(lb.leave_type,'-','')) <> 'compoff'
+        UNION ALL
+        SELECT ol.id,ol.employee_code AS "employeeCode",e.employee_name AS "employeeName",
+          'Comp-Off' AS "leaveType",ol.credit AS "openingBalance",
+          to_char(ol.effective_from,'YYYY-MM-DD') AS "effectiveFrom",(ol.status='Active') AS active
+        FROM compoff_opening_ledger ol JOIN employees e USING(employee_code)
+        WHERE e.active=true
+        ORDER BY "employeeName","leaveType","effectiveFrom" DESC
+      `);
       const employees = await q(`SELECT employee_code AS code,employee_name AS name FROM employees WHERE active=true ORDER BY employee_name`);
       return res.json(ok({ rows:r.rows, employees:employees.rows }));
     }
+    
     if (action === 'updateLeaveBalance' || action === 'bulkUpdateLeaveBalances') {
       requireAdmin(user);
-      const rows = action === 'updateLeaveBalance' ? [p] : (Array.isArray(p.rows) ? p.rows : []);
-      if (!rows.length) return fail(res,400,'No leave balance rows received.');
-      if (rows.length > 1000) return fail(res,400,'Maximum 1000 leave balance rows per upload.');
-      const client=await pool.connect(); let updated=0;
+
+      const rows = action === 'updateLeaveBalance'
+        ? [p]
+        : (Array.isArray(p.rows) ? p.rows : []);
+
+      if (!rows.length) return fail(res, 400, 'No leave balance rows received.');
+      if (rows.length > 1000) return fail(res, 400, 'Maximum 1000 leave balance rows per upload.');
+
+      const client = await pool.connect();
+      let updated = 0;
+
       try {
         await client.query('BEGIN');
+
         for (const row of rows) {
-          const code=clean(row.employeeCode||row.code), type=clean(row.leaveType||row.type||'Earned Leave');
-          const balance=Number(row.openingBalance ?? row.balance);
-          const effective=clean(row.effectiveFrom)||indiaToday();
-          if(!code||!type||!Number.isFinite(balance)||balance<0||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(effective)) throw new Error('Each row needs a valid Employee ID, Leave Type, non-negative Opening Balance and Effective From date.');
-          await client.query(`INSERT INTO leave_balance_master(employee_code,employee_name,leave_type,opening_balance,effective_from,active,updated_at)
-            SELECT e.employee_code,e.employee_name,$2,$3,$4::date,true,NOW() FROM employees e WHERE e.employee_code=$1 AND e.active=true
-            ON CONFLICT(employee_code,leave_type,effective_from) DO UPDATE SET employee_name=EXCLUDED.employee_name,opening_balance=EXCLUDED.opening_balance,active=true,updated_at=NOW()`,[code,type,balance,effective]);
-          const exists=await client.query('SELECT 1 FROM employees WHERE employee_code=$1 AND active=true',[code]);
-          if(!exists.rowCount) throw new Error('Active employee not found: '+code);
+          const code = clean(row.employeeCode || row.code);
+          const type = clean(row.leaveType || row.type || 'Earned Leave');
+          const balance = Number(row.openingBalance ?? row.balance);
+          const effective = clean(row.effectiveFrom) || indiaToday();
+
+          if (
+            !code || !type || !Number.isFinite(balance) || balance < 0 ||
+            !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(effective)
+          ) {
+            throw new Error('Each row needs a valid Employee ID, Leave Type, non-negative Opening Balance and Effective From date.');
+          }
+
+          const employee = await client.query(
+            `SELECT employee_code, employee_name
+            FROM employees
+            WHERE employee_code = $1 AND active = true`,
+            [code]
+          );
+
+          if (!employee.rowCount) {
+            throw new Error('Active employee not found: ' + code);
+          }
+
+          const isCompOff = type.toLowerCase().replace(/[\s-]/g, '') === 'compoff';
+
+          if (isCompOff) {
+            const existing = await client.query(
+              `SELECT id, used, expires_on
+              FROM compoff_opening_ledger
+              WHERE employee_code = $1
+                AND effective_from = $2::date
+              FOR UPDATE`,
+              [code, effective]
+            );
+
+            const used = existing.rowCount
+              ? Number(existing.rows[0].used || 0)
+              : 0;
+
+            if (used > balance) {
+              throw new Error(
+                `Comp-Off opening balance for ${code} cannot be less than already used balance (${used}).`
+              );
+            }
+
+            await client.query(
+              `INSERT INTO compoff_opening_ledger
+                (employee_code, effective_from, expires_on, credit, used, balance, status)
+              VALUES
+                (
+                  $1,
+                  $2::date,
+                  $2::date + 60,
+                  $3,
+                  0,
+                  CASE
+                    WHEN ($2::date + 60) < $4::date THEN 0
+                    ELSE $3
+                  END,
+                  CASE
+                    WHEN ($2::date + 60) < $4::date THEN 'Expired'
+                    ELSE 'Active'
+                  END
+                )
+              ON CONFLICT(employee_code, effective_from)
+              DO UPDATE SET
+                credit = EXCLUDED.credit,
+                balance = CASE
+                  WHEN EXCLUDED.expires_on < $4::date THEN 0
+                  ELSE EXCLUDED.credit - compoff_opening_ledger.used
+                END,
+                expires_on = EXCLUDED.expires_on,
+                status = CASE
+                  WHEN EXCLUDED.expires_on < $4::date THEN 'Expired'
+                  ELSE 'Active'
+                END`,
+              [code, effective, balance, indiaToday()]
+            );
+
+            if (existing.rowCount) {
+              await client.query(
+                `UPDATE compoff_opening_ledger
+                SET balance = 0, status = 'Expired'
+                WHERE employee_code = $1
+                  AND effective_from = $2::date
+                  AND expires_on < $3::date`,
+                [code, effective, indiaToday()]
+              );
+            }
+          } else {
+            await client.query(
+              `INSERT INTO leave_balance_master
+                (employee_code, employee_name, leave_type,
+                opening_balance, effective_from, active, updated_at)
+              VALUES ($1, $2, $3, $4, $5::date, true, NOW())
+              ON CONFLICT(employee_code, leave_type, effective_from)
+              DO UPDATE SET
+                employee_name = EXCLUDED.employee_name,
+                opening_balance = EXCLUDED.opening_balance,
+                active = true,
+                updated_at = NOW()`,
+              [code, employee.rows[0].employee_name, type, balance, effective]
+            );
+          }
+
           updated++;
-          await client.query(`INSERT INTO notifications(employee_code,notification_type,message) VALUES($1,'LEAVE_BALANCE_UPDATED',$2)`,[code,`Your ${type} opening leave balance has been updated to ${balance} day(s).`]);
+
+          await client.query(
+            `INSERT INTO notifications
+              (employee_code, notification_type, message)
+            VALUES ($1, 'LEAVE_BALANCE_UPDATED', $2)`,
+            [code, `Your ${type} opening leave balance has been updated to ${balance} day(s).`]
+          );
         }
+
         await client.query('COMMIT');
-      } catch(e) { await client.query('ROLLBACK'); throw e; }
-      finally { client.release(); }
-      await audit(user.username,'LEAVE_BALANCE_UPDATED',{count:updated});
-      return res.json(ok({updated}));
+      } catch (e) {
+        await client.query('ROLLBACK');
+        throw e;
+      } finally {
+        client.release();
+      }
+
+      await audit(user.username, 'LEAVE_BALANCE_UPDATED', { count: updated });
+      return res.json(ok({ updated }));
     }
+
 
     if (action === 'adminAttendanceUpdate') {
       requireAdmin(user);
@@ -830,7 +1440,25 @@ app.post('/api', async (req, res) => {
         const requestedIn = makeTimestamp(p.date, p.inTime);
         const requestedOut = makeTimestamp(p.date, p.outTime);
 
-        const r = await q(`
+        const cycleKey = salaryCycleKeyForDate(p.date);
+        if (!cycleKey) return fail(res, 400, 'Invalid attendance date');
+        const { start: cycleStart, end: cycleEnd } = salaryCycleBounds(cycleKey);
+        const client = await pool.connect();
+        let r;
+        try {
+          await client.query('BEGIN');
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [code, cycleKey]);
+          const used = await client.query(`
+            SELECT COUNT(*)::int AS count
+            FROM attendance_corrections
+            WHERE employee_code=$1 AND lower(status)='approved'
+              AND attendance_date >= $2::date AND attendance_date <= $3::date
+          `, [code, cycleStart, cycleEnd]);
+          if (Number(used.rows[0]?.count || 0) >= 4) {
+            await client.query('ROLLBACK');
+            return fail(res, 400, 'Your monthly limit of 4 approved attendance corrections has been used.');
+          }
+          r = await client.query(`
             INSERT INTO attendance_corrections(
             employee_code,
             attendance_date,
@@ -840,16 +1468,21 @@ app.post('/api', async (req, res) => {
             )
             VALUES($1,$2,$3,$4,$5)
             RETURNING request_id
-        `, [
+          `, [
             code,
             p.date,
             requestedIn,
             requestedOut,
             p.reason || null
-        ]);
+          ]);
+          await client.query('COMMIT');
+        } catch (e) {
+          await client.query('ROLLBACK');
+          throw e;
+        } finally { client.release(); }
 
-        await notify(
-            null,
+        await notifyApproverForEmployee(
+            code,
             'ATTENDANCE_CORRECTION',
             `${await employeeName(code)} (${code}) submitted an attendance correction request.`
         );
@@ -863,12 +1496,21 @@ app.post('/api', async (req, res) => {
 
 
     if (action === 'review') {
-      requireAdmin(user);
+      if (!isAdmin(user) && !isManager(user)) return fail(res,403,'Admin or Manager access required');
       const type = clean(p.type).toUpperCase();
-      const table = type === 'LEAVE' ? 'leave_requests' : type === 'CORRECTION' ? 'attendance_corrections' : null;
-      if (!table) return fail(res, 400, 'Request type must be LEAVE or CORRECTION');
+      const table = type === 'LEAVE' ? 'leave_requests' : type === 'CORRECTION' ? 'attendance_corrections' : type === 'COMPOFF' ? 'compoff_requests' : null;
+      if (!table) return fail(res, 400, 'Request type must be LEAVE, CORRECTION or COMPOFF');
+      if (isManager(user)) {
+        const requestKey = type === 'COMPOFF' ? 'id' : 'request_id';
+        const ownership = await q(`
+          SELECT 1 FROM ${table} x
+          JOIN employee_reporting r ON r.employee_code=x.employee_code
+          WHERE x.${requestKey}=$1 AND r.manager_employee_code=$2
+        `,[p.id,user.employeeCode]);
+        if (!ownership.rowCount) return fail(res,403,'You can review requests only for your assigned employees');
+      }
       const status = clean(p.status || p.decision || 'APPROVED');
-      const allowed = ['APPROVED', 'REJECTED', 'PENDING'];
+      const allowed = ['APPROVED', 'REJECTED'];
       if (!allowed.includes(status.toUpperCase())) return fail(res, 400, 'Invalid review status');
       const client = await pool.connect();
       let employeeCode;
@@ -878,12 +1520,34 @@ app.post('/api', async (req, res) => {
           await client.query('ROLLBACK');
           return fail(res, 400, 'Rejection remarks are mandatory.');
         }
+        if (type === 'CORRECTION' && status.toUpperCase() === 'APPROVED') {
+          const current = await client.query(`SELECT employee_code,attendance_date,status FROM attendance_corrections WHERE request_id=$1 FOR UPDATE`, [p.id]);
+          if (!current.rowCount) { await client.query('ROLLBACK'); return fail(res,404,'Request not found'); }
+          if (String(current.rows[0].status || '').toLowerCase() !== 'approved') {
+            const cycleKey = salaryCycleKeyForDate(current.rows[0].attendance_date);
+            const { start: cycleStart, end: cycleEnd } = salaryCycleBounds(cycleKey);
+            await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))', [current.rows[0].employee_code, cycleKey]);
+            const used = await client.query(`
+              SELECT COUNT(*)::int AS count FROM attendance_corrections
+              WHERE employee_code=$1 AND lower(status)='approved'
+                AND attendance_date >= $2::date AND attendance_date <= $3::date
+                AND request_id <> $4
+            `, [current.rows[0].employee_code, cycleStart, cycleEnd, p.id]);
+            if (Number(used.rows[0]?.count || 0) >= 4) {
+              await client.query('ROLLBACK');
+              return fail(res,400,'This employee has already used all 4 approved attendance corrections for this salary month.');
+            }
+          }
+        }
         const returning = type === 'CORRECTION'
           ? 'employee_code,attendance_date,requested_in_time,requested_out_time'
-          : 'employee_code,from_date,to_date,leave_type';
+          : type === 'COMPOFF'
+            ? 'employee_code,worked_date,credit'
+            : 'employee_code,from_date,to_date,leave_type';
+        const requestKey = type === 'COMPOFF' ? 'id' : 'request_id';
         const r = await client.query(`
           UPDATE ${table} SET status=$2,reviewed_by=$3,reviewed_at=NOW(),review_remarks=$4
-          WHERE request_id=$1 RETURNING ${returning}`,
+          WHERE ${requestKey}=$1 AND LOWER(status) = 'pending' RETURNING ${returning}`,
           [p.id, status[0].toUpperCase() + status.slice(1).toLowerCase(), user.username, p.remarks || null]);
         if (!r.rowCount) { await client.query('ROLLBACK'); return fail(res, 404, 'Request not found'); }
         employeeCode = r.rows[0].employee_code;
@@ -897,10 +1561,48 @@ app.post('/api', async (req, res) => {
           if (c.requested_out_time) await client.query(`INSERT INTO attendance_punches(employee_code,punch_type,punched_at,latitude,longitude,validation_status)
             VALUES($1,'OUT',$2,NULL,NULL,'ADMIN_CORRECTION')`,[employeeCode,c.requested_out_time]);
         }
+        if (type === 'LEAVE' && status.toUpperCase() === 'APPROVED' && String(r.rows[0].leave_type || '').toLowerCase().replace(/[\s-]/g, '') === 'compoff') {
+          const c = r.rows[0];
+          const needed = daysInclusive(dateOnly(c.from_date), dateOnly(c.to_date));
+          const today = indiaToday();
+          // Lock all eligible lots, then consume oldest expiry first across both ledgers.
+          const weekly = await client.query(`SELECT id,expires_on,balance FROM compoff_ledger
+            WHERE employee_code=$1 AND status='Active' AND balance>0
+              AND (expires_on IS NULL OR expires_on >= $2::date) FOR UPDATE`, [employeeCode,today]);
+          const opening = await client.query(`SELECT id,expires_on,balance FROM compoff_opening_ledger
+            WHERE employee_code=$1 AND status='Active' AND balance>0
+              AND effective_from <= $2::date AND expires_on >= $2::date FOR UPDATE`, [employeeCode,today]);
+          const lots = [
+            ...weekly.rows.map(x => ({...x, source:'weekly'})),
+            ...opening.rows.map(x => ({...x, source:'opening'}))
+          ].sort((a,b) => dateOnly(a.expires_on).localeCompare(dateOnly(b.expires_on)) || a.source.localeCompare(b.source) || Number(a.id)-Number(b.id));
+          const available = lots.reduce((sum,x) => sum + num(x.balance), 0);
+          if (available + 1e-8 < needed) throw new Error(`Insufficient Comp-Off balance at approval. Available: ${available}; requested: ${needed}.`);
+          let remaining = needed;
+          for (const lot of lots) {
+            if (remaining <= 1e-8) break;
+            const take = Math.min(remaining, num(lot.balance));
+            if (lot.source === 'weekly') {
+              await client.query(`UPDATE compoff_ledger SET used=used+$2,balance=GREATEST(0,balance-$2),status=CASE WHEN balance-$2<=0 THEN 'Used' ELSE status END WHERE id=$1`, [lot.id,take]);
+            } else {
+              await client.query(`UPDATE compoff_opening_ledger SET used=used+$2,balance=GREATEST(0,balance-$2),status=CASE WHEN balance-$2<=0 THEN 'Used' ELSE status END WHERE id=$1`, [lot.id,take]);
+            }
+            remaining -= take;
+          }
+        }
+        if (type === 'COMPOFF' && status.toUpperCase() === 'APPROVED') {
+          const c=r.rows[0];
+          await client.query(`
+            INSERT INTO compoff_ledger
+              (employee_code,week_start,week_end,credit,used,balance,status,expires_on)
+            VALUES($1,$2::date,$2::date,$3,0,$3,'Active',$2::date + 60)
+            ON CONFLICT(employee_code,week_start,week_end) DO NOTHING
+          `,[employeeCode,c.worked_date,c.credit]);
+        }
         await client.query('COMMIT');
       } catch (e) { await client.query('ROLLBACK'); throw e; }
       finally { client.release(); }
-      await notify(employeeCode, `${type}_${status.toUpperCase()}`, `${type === 'LEAVE' ? 'Leave' : 'Attendance correction'} request ${status.toLowerCase()}. Remarks: ${p.remarks || 'None'}`);
+      await notify(employeeCode, `${type}_${status.toUpperCase()}`, `${type === 'LEAVE' ? 'Leave' : type === 'COMPOFF' ? 'Comp-Off' : 'Attendance correction'} request ${status.toLowerCase()}. Remarks: ${p.remarks || 'None'}`);
       await audit(user.username, 'REQUEST_REVIEWED', { type, id: p.id, status, remarks: p.remarks || '' });
       return res.json(ok(true));
     }
@@ -1087,14 +1789,33 @@ app.post('/api', async (req, res) => {
       requireAdmin(user);
       const r = await q(`
         SELECT e.employee_code AS code,e.employee_name AS name,e.location,e.designation,
-          EXISTS(SELECT 1 FROM salary_structure s WHERE s.employee_code=e.employee_code AND s.active=true) AS configured
+          EXISTS(SELECT 1 FROM salary_structure s WHERE s.employee_code=e.employee_code AND s.active=true) AS configured,
+          COALESCE((SELECT sp.can_view FROM salary_slip_permissions sp WHERE sp.employee_code=e.employee_code),true) AS can_view_salary
         FROM employees e WHERE e.active=true ORDER BY e.employee_name`);
       const months = await q(`SELECT DISTINCT salary_month FROM payroll_master ORDER BY salary_month DESC`);
       const currentMonth = indiaToday().slice(0, 7);
       return res.json(ok({ employees: r.rows, months: [...new Set([currentMonth, ...months.rows.map(x => x.salary_month)])] }));
     }
 
+    if (action === 'salaryPermissionUpdate') {
+      requireAdmin(user);
+      const code = clean(p.employeeCode);
+      if (!code) return fail(res,400,'Employee ID is required');
+      await ensureEmployee(code);
+      const canView = p.canView === true || String(p.canView).toLowerCase() === 'true' || String(p.canView).toUpperCase() === 'YES';
+      await q(`INSERT INTO salary_slip_permissions(employee_code,can_view,updated_by,updated_at)
+        VALUES($1,$2,$3,NOW()) ON CONFLICT(employee_code) DO UPDATE
+        SET can_view=EXCLUDED.can_view,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,[code,canView,user.username]);
+      await audit(user.username,'SALARY_SLIP_PERMISSION_UPDATED',{employeeCode:code,canView});
+      await notify(code,'SALARY_SLIP_ACCESS',canView?'Admin has enabled your Salary Slip access.':'Admin has disabled your Salary Slip access.');
+      return res.json(ok({employeeCode:code,canView}));
+    }
+
     if (action === 'salaryList') {
+      if (!isAdmin(user)) {
+        const access = await q(`SELECT COALESCE((SELECT can_view FROM salary_slip_permissions WHERE employee_code=$1),true) AS can_view`,[user.employeeCode]);
+        if (!access.rows[0]?.can_view) return fail(res,403,'Salary Slip access is disabled by Admin. Please contact HR/Admin.');
+      }
       const params = isAdmin(user) ? [] : [user.employeeCode];
       const sql = isAdmin(user) ? `
         SELECT p.id,p.salary_month AS month,
@@ -1183,6 +1904,10 @@ app.post('/api', async (req, res) => {
     if (action === 'salaryPdf') {
       const id = num(p.id, 0);
       if (!id) return fail(res, 400, 'Salary slip ID is required');
+      if (!isAdmin(user)) {
+        const access = await q(`SELECT COALESCE((SELECT can_view FROM salary_slip_permissions WHERE employee_code=$1),true) AS can_view`,[user.employeeCode]);
+        if (!access.rows[0]?.can_view) return fail(res,403,'Salary Slip access is disabled by Admin. Please contact HR/Admin.');
+      }
       const result = await q(`
         SELECT p.*,e.employee_name,e.location,e.designation
         FROM payroll_master p
@@ -1303,7 +2028,7 @@ app.post('/api', async (req, res) => {
             const d=dateOnly(dt),punch=punchMap.get(d),weekday=dt.toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'});
             const leave=leaves.rows.find(x=>d>=dateOnly(x.from_date)&&d<=dateOnly(x.to_date));
             const applicable=weekoffs.rows.filter(x=>dateOnly(x.effective_from)<=d).at(-1);
-            let status=d<=indiaToday()?'Absent':'Not Marked',paid=0;
+            let status=(sourceDates.has(d) && d<=indiaToday())?'Absent':'Not Marked',paid=0;
             if(punch&&punch.hours>=9)status='Present',paid=1;
             else if(punch&&punch.hours>4.3)status='Half Day',paid=.5;
             else if(leave)status=leave.leave_type||'Leave',paid=1;
@@ -1315,7 +2040,9 @@ app.post('/api', async (req, res) => {
         const approvedLeaveResult=await q(`SELECT COUNT(*)::int AS count FROM leave_requests WHERE employee_code=$1 AND status ILIKE 'approved' AND to_date >= $2::date AND from_date <= $3::date`,[e.code,start,end]);
         const leaveApproved=Number(approvedLeaveResult.rows[0]?.count||0);
         const weekOff=daily.filter(x=>x.status==='Week Off').length,absent=daily.filter(x=>x.status==='Absent').length;
-        const paidDays=Math.min(daily.length,daily.reduce((sum,x)=>sum+x.paid,0)+compBalance);
+        // A Comp-Off credit is a leave balance, not a paid attendance day.
+        // Approved Comp-Off leave is already represented in daily.paid.
+        const paidDays=Math.min(daily.length,daily.reduce((sum,x)=>sum+x.paid,0));
         return { row:{code:e.code,name:e.name,location:e.location||'',designation:e.designation||'',weekOffDay:e.weekOffDay||'Not Set',present,leaveApproved,weekOff,compOffGenerated:Number(compBalance.toFixed(1)),absent,halfDay:half,paidDays:Number(paidDays.toFixed(1))}, daily:e.code===selectedEmployee?daily:null };
       };
       // Process a small batch concurrently: avoids the previous one-employee-at-a-time N+1 wait
@@ -1368,8 +2095,8 @@ app.post('/api', async (req, res) => {
       for(const row of workedDays.rows){
         const dayName=new Date(dateOnly(row.worked_date)+'T00:00:00Z').toLocaleDateString('en-US',{weekday:'long',timeZone:'UTC'});
         if(dayName.toLowerCase()!==String(row.week_off_day).toLowerCase()) continue;
-        const result=await q(`INSERT INTO compoff_ledger(employee_code,week_start,week_end,credit,used,balance,status)
-          VALUES($1,$2::date,$2::date,1,0,1,'Active')
+        const result=await q(`INSERT INTO compoff_ledger(employee_code,week_start,week_end,credit,used,balance,status,expires_on)
+          VALUES($1,$2::date,$2::date,1,0,1,'Active',$2::date + 60)
           ON CONFLICT(employee_code,week_start,week_end) DO NOTHING RETURNING id`,[row.employee_code,dateOnly(row.worked_date)]);
         if(result.rowCount) processed++;
       }
@@ -1391,6 +2118,35 @@ app.post('/api', async (req, res) => {
 });
 
 await initDb();
+
+// One employee can report to only one manager; one manager can have many employees.
+await q(`
+  CREATE TABLE IF NOT EXISTS employee_reporting (
+    employee_code TEXT PRIMARY KEY REFERENCES employees(employee_code) ON DELETE CASCADE,
+    manager_employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
+    assigned_by TEXT,
+    assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT employee_reporting_not_self CHECK (employee_code <> manager_employee_code)
+  )
+`);
+await q(`CREATE INDEX IF NOT EXISTS employee_reporting_manager_idx ON employee_reporting(manager_employee_code)`);
+
+await q(`
+  CREATE TABLE IF NOT EXISTS compoff_requests (
+    id BIGSERIAL PRIMARY KEY,
+    employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
+    worked_date DATE NOT NULL,
+    credit NUMERIC(8,2) NOT NULL DEFAULT 1,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    reviewed_by TEXT,
+    reviewed_at TIMESTAMPTZ,
+    review_remarks TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(employee_code,worked_date)
+  )
+`);
+
+
 
 // Effective-dated weekly-off configuration and comp-off ledger.
 await q(`CREATE TABLE IF NOT EXISTS weekoff_master (
@@ -1427,7 +2183,75 @@ await q(`CREATE TABLE IF NOT EXISTS compoff_ledger (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(employee_code,week_start,week_end)
 )`);
+await q(`
+  CREATE UNIQUE INDEX IF NOT EXISTS compoff_ledger_employee_week_uidx
+  ON compoff_ledger(employee_code, week_start, week_end)
+`);
 await q(`CREATE INDEX IF NOT EXISTS compoff_ledger_employee_status_idx ON compoff_ledger(employee_code,status)`);
+
+// Admin opening Comp-Off ledger with 60-day expiry
+await q(`
+  CREATE TABLE IF NOT EXISTS compoff_opening_ledger (
+    id BIGSERIAL PRIMARY KEY,
+    employee_code TEXT NOT NULL
+      REFERENCES employees(employee_code) ON DELETE CASCADE,
+    effective_from DATE NOT NULL,
+    expires_on DATE NOT NULL,
+    credit NUMERIC(8,2) NOT NULL DEFAULT 0,
+    used NUMERIC(8,2) NOT NULL DEFAULT 0,
+    balance NUMERIC(8,2) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'Active',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(employee_code, effective_from)
+  )
+`);
+
+await q(`
+  CREATE INDEX IF NOT EXISTS compoff_opening_employee_status_idx
+  ON compoff_opening_ledger(employee_code, status, expires_on)
+`);
+
+// Earned Leave credit ledger: monthly credits are recorded in one row.
+await q(`
+  CREATE TABLE IF NOT EXISTS earned_leave_ledger (
+    id BIGSERIAL PRIMARY KEY,
+    employee_code TEXT NOT NULL REFERENCES employees(employee_code) ON DELETE CASCADE,
+    credit_date DATE NOT NULL,
+    credit NUMERIC(8,2) NOT NULL DEFAULT 1,
+    remarks TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE(employee_code, credit_date)
+  )
+`);
+
+await q(`
+  CREATE INDEX IF NOT EXISTS earned_leave_ledger_employee_date_idx
+  ON earned_leave_ledger(employee_code, credit_date)
+`);
+
+// Add 60-day expiry support to existing Comp-Off records.
+await q(`
+  ALTER TABLE compoff_ledger
+  ADD COLUMN IF NOT EXISTS expires_on DATE
+`);
+
+// Both historical manual and new automatic Comp-Off use Effective Date + 60 days.
+// In this ledger, week_end is the effective/worked date for a one-day Comp-Off entry.
+await q(`
+  UPDATE compoff_ledger
+  SET expires_on = week_end + 60
+  WHERE expires_on IS NULL
+`);
+
+
+
+// Admin-controlled employee visibility for Salary Slips. Default is visible unless Admin turns it off.
+await q(`CREATE TABLE IF NOT EXISTS salary_slip_permissions (
+  employee_code TEXT PRIMARY KEY REFERENCES employees(employee_code) ON DELETE CASCADE,
+  can_view BOOLEAN NOT NULL DEFAULT TRUE,
+  updated_by TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`);
 
 // Employee leave opening balances maintained by Admin (EL and Comp-Off supported).
 await q(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS company TEXT, ADD COLUMN IF NOT EXISTS category TEXT, ADD COLUMN IF NOT EXISTS grade TEXT, ADD COLUMN IF NOT EXISTS team TEXT, ADD COLUMN IF NOT EXISTS shift TEXT`);
@@ -1467,6 +2291,7 @@ if (process.env.SEED_ADMIN === 'true') {
   const username = process.env.ADMIN_USERNAME || 'admin';
   const password = process.env.ADMIN_PASSWORD || 'Admin@123';
   const existing = await q('SELECT id FROM app_users WHERE lower(username)=lower($1)', [username]);
+
   if (!existing.rowCount) {
     await q(`
       INSERT INTO app_users(username,password_hash,role,employee_code,active)
@@ -1477,6 +2302,36 @@ if (process.env.SEED_ADMIN === 'true') {
     console.log(`Seed admin already exists: ${username}`);
   }
 }
+
+/* ===== AUTOMATIC EL & COMPOFF SCHEDULER: START ===== */
+
+let automaticProcessingRunning = false;
+
+async function runAutomaticProcessing() {
+  if (automaticProcessingRunning) return;
+
+  automaticProcessingRunning = true;
+
+  try {
+    console.log('Starting automatic EL and Comp-Off processing...');
+    await processAutomaticLeaveAndCompOff();
+    console.log('Automatic processing completed.');
+  } catch (error) {
+    console.error('Automatic processing failed:', error);
+  } finally {
+    automaticProcessingRunning = false;
+  }
+}
+
+setTimeout(() => {
+  void runAutomaticProcessing();
+}, 15000);
+
+setInterval(() => {
+  void runAutomaticProcessing();
+}, 24 * 60 * 60 * 1000);
+
+/* ===== AUTOMATIC EL & COMPOFF SCHEDULER: END ===== */
 
 const apiServer = app.listen(PORT, '0.0.0.0', () => {
   console.log(`Bright Future HRMS API running at http://127.0.0.1:${PORT}`);
