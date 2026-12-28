@@ -57,6 +57,18 @@
     .profile{display:flex;align-items:center;gap:10px}
     .avatar{width:42px;height:42px;border-radius:13px;background:#e8e6ff;color:var(--primary);display:grid;place-items:center;font-weight:800}
     .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px;margin-bottom:20px}
+    .stats-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:12px;margin:12px 0 18px}
+    .manager-stat{border:0;text-align:left;width:100%;min-height:112px;padding:16px 18px;border-radius:15px;color:#fff;box-shadow:0 10px 24px rgba(25,45,90,.13);transition:transform .18s ease,box-shadow .18s ease;cursor:pointer}
+    .manager-stat:hover{transform:translateY(-3px);box-shadow:0 15px 28px rgba(25,45,90,.2)}
+    .manager-stat:focus-visible{outline:3px solid #172f68;outline-offset:3px}
+    .manager-stat .card-label,.manager-stat .card-note{color:rgba(255,255,255,.88)}
+    .manager-stat .card-number{font-size:27px;margin-top:8px;color:#fff}
+    .manager-stat.team{background:linear-gradient(135deg,#2563eb,#4f46e5)}
+    .manager-stat.present{background:linear-gradient(135deg,#059669,#10b981)}
+    .manager-stat.leave{background:linear-gradient(135deg,#d97706,#f59e0b)}
+    .manager-stat.correction{background:linear-gradient(135deg,#7c3aed,#a855f7)}
+    @media(max-width:900px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:520px){.stats-grid{grid-template-columns:1fr 1fr;gap:9px}.manager-stat{min-height:100px;padding:13px}.manager-stat .card-number{font-size:23px}}
     .card,.panel{background:white;border:1px solid var(--border);border-radius:15px;padding:20px;box-shadow:var(--shadow)}
     .card-label{font-size:12px;color:var(--muted);font-weight:600}
     .card-number{font-size:29px;font-weight:800;margin-top:12px;letter-spacing:-1px}
@@ -76,6 +88,13 @@
     .notification-item.unread{background:#f7f6ff;border-radius:9px}
     .notification-item small{display:block;color:var(--muted);margin-top:4px}
     .notification-empty{text-align:center;padding:24px 8px;color:var(--muted);font-size:12px}
+    .notification-dropdown{position:fixed;top:76px;right:14px;left:auto;width:min(420px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 96px);box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:12px;z-index:99999;transform:translateY(-8px)}
+    .notification-dropdown.open{transform:translateY(0)}
+    .notification-head{position:sticky;top:-12px;background:#fff;z-index:2;padding:10px 2px 12px;flex-wrap:wrap}
+    .notification-head .secondary{white-space:nowrap;flex:0 0 auto}
+    .notification-item{box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:12px 10px;font-size:12px;line-height:1.45;border-radius:10px;margin:5px 0}
+    .notification-item b{display:inline-block;color:#25345a;font-size:11px;letter-spacing:.2px}
+    .notification-item small{font-size:10px;line-height:1.4}
     .quick-actions{display:flex;gap:5px;flex-wrap:wrap}
     .quick-actions button{font-size:10px;padding:7px 9px}
     .remarks-cell{white-space:normal;min-width:150px;max-width:240px;color:#b42318;font-size:11px}
@@ -417,6 +436,12 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
       <button class="nav" onclick="showSection('correction',this)"><span class="nav-icon">✎</span> Correction</button>
       <button class="nav" onclick="showSection('leave',this)"><span class="nav-icon">▣</span> Apply Leave</button>
       <button class="nav" onclick="showSection('balance',this)"><span class="nav-icon">▤</span> Leave Balance</button>
+      <div id="managerNav" class="hidden">
+        <div class="nav-label">Manager Workspace</div>
+        <button class="nav" onclick="showSection('managerDashboard',this)">⌂ Team Dashboard</button>
+        <button class="nav" onclick="showSection('managerAttendance',this)">◷ Team Attendance</button>
+        <button class="nav" onclick="showSection('managerApprovals',this)">▣ Team Approvals</button>
+      </div>
       <button class="nav" onclick="showSection('mySalary',this)">₹ Salary Slips</button>
       <button class="nav logout" onclick="doLogout()">↪ Logout</button>
     </div>
@@ -425,6 +450,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
       <div class="nav-label">Administration</div>
       <button class="nav active" onclick="showSection('dashboard',this)">⌂ Dashboard</button>
       <button class="nav" onclick="showSection('employees',this)">♙ Employees</button>
+      <button class="nav" onclick="showSection('managerAdmin',this)">♙ Manager Management</button>
       <button class="nav" onclick="showSection('employeeAttendance',this)">◷ Employee Attendance</button>
       <button class="nav" onclick="showSection('leaves',this)">▣ Leave Requests</button>
       <button class="nav" onclick="showSection('adminLeaveBalance',this)">▤ Opening Leave Balance</button>
@@ -607,7 +633,62 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
           </div>
         </div>
       </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Employee Salary Slip Access</h3><button class="secondary" type="button" onclick="loadSalaryAdmin()">Refresh Access</button></div>
+        <p class="muted">Admin can enable or disable Salary Slip visibility employee-wise. Disabled employees cannot list or download their slips. Default access is ON.</p>
+        <div class="table-wrap"><table id="salaryPermissionTable"></table></div>
+      </div>
       <div class="panel"><div class="panel-head"><h3>Generated Salary Slips</h3><button class="secondary" onclick="loadSalarySlips()">Refresh</button></div><div class="table-wrap"><table id="adminSalaryTable"></table></div></div>
+    </div>
+
+    <!-- MANAGER DASHBOARD -->
+    <div id="section-managerDashboard" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>My Reporting Team</h3><span class="muted">Tap any card to view its employee list.</span></div>
+        <div id="managerStats" class="stats-grid"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Team Leave &amp; Comp-Off Balances</h3><span class="muted">Available balance for assigned employees</span></div>
+        <div class="table-wrap"><table id="managerTeamBalances"></table></div>
+      </div>
+    </div>
+    <div id="section-managerAttendance" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>Team Attendance Report</h3><span class="muted">Salary cycle: 26th to 25th</span></div>
+        <div class="attendance-filters">
+          <div><label for="managerAttendanceMonth">Salary Cycle Month</label><select id="managerAttendanceMonth" onchange="loadManagerAttendanceReport()"></select></div>
+          <div><label for="managerAttendanceEmployee">Employee (ID / Name)</label><select id="managerAttendanceEmployee" onchange="loadManagerAttendanceReport()"><option value="ALL">All Reporting Employees</option></select></div>
+        </div>
+        <div id="managerAttendanceMeta" class="report-meta">Select a month to view team attendance.</div>
+      </div>
+      <div class="panel"><div class="table-wrap"><table id="managerAttendanceSummary" class="report-table"></table></div></div>
+      <div class="panel" id="managerAttendanceDailyPanel" style="display:none"><div class="panel-head"><h3 id="managerAttendanceDailyTitle">Employee Daily Attendance</h3></div><div class="table-wrap"><table id="managerAttendanceDaily" class="report-table"></table></div></div>
+    </div>
+    <div id="section-managerApprovals" class="section">
+      <div class="panel"><h3>Leave Requests</h3><div class="table-wrap"><table id="managerLeavesTable"></table></div></div>
+      <div class="panel"><h3>Attendance Correction Requests</h3><div class="table-wrap"><table id="managerCorrectionsTable"></table></div></div>
+      <div class="panel"><h3>Comp-Off Requests</h3><div class="table-wrap"><table id="managerCompOffTable"></table></div></div>
+    </div>
+    <div id="section-managerAdmin" class="section">
+      <div class="panel">
+        <div class="panel-head"><h3>Manager Management</h3><button class="secondary" type="button" onclick="loadManagerManagement()">Refresh</button></div>
+        <p class="muted">One employee can report to one manager. A manager can have multiple reporting employees.</p>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="managerEmployeeSelect"></select></div>
+          <div><label>Reporting Manager</label><select id="reportingManagerSelect"></select></div>
+          <div class="form-actions"><button class="primary" type="button" onclick="saveManagerAssignment()">Save Assignment</button></div>
+        </div>
+        <div class="table-wrap"><table id="managerAdminTable"></table></div>
+      </div>
+      <div class="panel">
+        <h3>Enable / Remove Manager Role</h3>
+        <p class="muted">Only Admin can enable or remove Manager role. Removing a Manager role also clears employees assigned to that manager.</p>
+        <div class="form-grid">
+          <div><label>Employee</label><select id="managerRoleEmployee"></select></div>
+          <div><label>Manager Role</label><select id="managerRoleValue"><option value="YES">Enable Manager</option><option value="NO">Remove Manager Role</option></select></div>
+          <div class="form-actions"><button class="secondary" type="button" onclick="saveManagerRole()">Save Role</button></div>
+        </div>
+      </div>
     </div>
 
     <!-- ADMIN EMPLOYEES -->
@@ -912,8 +993,9 @@ async function doLogin(btn){
     $('loginPage').classList.add('hidden');
     $('appPage').classList.remove('hidden');
 
-    $('employeeNav').classList.toggle('hidden',ROLE==='ADMIN');
+    $('employeeNav').classList.toggle('hidden',!(ROLE==='EMPLOYEE'||ROLE==='MANAGER'));
     $('adminNav').classList.toggle('hidden',ROLE!=='ADMIN');
+    $('managerNav').classList.toggle('hidden',ROLE!=='MANAGER');
 
     await refresh(false);
 
@@ -1014,7 +1096,7 @@ function showSection(name,btn){
   if(btn)btn.classList.add('active');
 
   const titles={
-    dashboard:'Dashboard',attendance:'My Attendance',
+    dashboard:'Dashboard',managerDashboard:'Team Dashboard',managerApprovals:'Team Approvals',managerAdmin:'Manager Management',attendance:'My Attendance',
     correction:'Attendance Correction',leave:'Apply Leave',
     balance:'Leave Balance',employees:'Employee Directory',
     leaves:'Leave Applications',adminLeaveBalance:'Opening Leave Balance',weekOffAdmin:'Weekly-Off Setup',corrections:'Correction Requests',
@@ -1028,6 +1110,8 @@ function showSection(name,btn){
   if(name==='adminLeaveBalance' && ROLE==='ADMIN') loadAdminLeaveBalances();
   if(name==='weekOffAdmin' && ROLE==='ADMIN') loadWeekOffAdmin();
   if(name==='salaryAdmin' && ROLE==='ADMIN') loadSalaryAdmin();
+  if(name==='managerAdmin' && ROLE==='ADMIN') loadManagerManagement();
+  if(name==='managerAttendance' && ROLE==='MANAGER') initManagerAttendanceReport();
   if(name==='mySalary' && ROLE==='EMPLOYEE') loadSalarySlips();
 }
 
@@ -1061,9 +1145,41 @@ function badge(s){
 }
 
 function stat(title,value,note=''){
-  return '<div class="card"><div class="card-label">'+escapeHTML(title)+'</div>'+
-    '<div class="card-number">'+escapeHTML(value)+'</div>'+
-    '<div class="card-note">'+escapeHTML(note)+'</div></div>';
+  return `<button type="button" class="card stat-click" onclick='openDashboardStat(${JSON.stringify(title)})' aria-label="${escapeHTML(title)}: ${escapeHTML(value)}; click to view details">
+    <div class="card-label">${escapeHTML(title)}</div>
+    <div class="card-number">${escapeHTML(value)}</div>
+    <div class="card-note">${escapeHTML(note)} · Click to view details ↗</div></button>`;
+}
+
+function openDashboardStat(title){
+  let rows=[],heading=title;
+  const month=$('employeeMonthFilter')?.value||DATA?.dashboardMonth||'';
+  const attendance=(DATA?.attendance||[]).filter(x=>!month||employeeSalaryCycleKey(x.dateKey)===month);
+  const statusRows=(items)=>items.map(x=>({name:x.name||DATA.employeeName||'Employee',code:x.code||DATA.employeeCode||'',location:x.location||DATA.location||'',designation:x.designation||'',detail:[x.date||x.dateKey||'',x.inTime?'IN '+x.inTime:'',x.outTime?'OUT '+x.outTime:'',x.status||'',x.reason||''].filter(Boolean).join(' · ')}));
+  if(title==='Total Employees'){
+    rows=(DATA.employees||[]).filter(x=>String(x.active||'YES').toUpperCase()!=='NO').map(x=>({name:x.name,code:x.code,location:x.location,designation:x.designation,detail:x.designation||'Active employee'}));
+  }else if(title==='Pending Leaves'||title==='Leave Approved'){
+    const source=ROLE==='ADMIN'?DATA.leaves:DATA.leaves;
+    rows=statusRows((source||[]).filter(x=>title==='Pending Leaves'?isPendingStatus(x.status):isApprovedStatus(x.status)));
+  }else if(title==='Pending Corrections'){
+    rows=statusRows((DATA.corrections||[]).filter(x=>isPendingStatus(x.status)));
+  }else if(['Present','Absent','Half Day'].includes(title)){
+    rows=statusRows(attendance.filter(x=>String(x.status||'')===title));
+  }else if(title==='Comp-Off'){
+    rows=(DATA.compoff||[]).map(x=>({name:DATA.employeeName||'Employee',code:DATA.employeeCode||'',location:DATA.location||'',detail:'Week: '+(x.weekStart||'-')+' to '+(x.weekEnd||'-')+' · Credit: '+(x.credit||0)+' · Used: '+(x.used||0)+' · Balance: '+(x.balance||0)+' · '+(x.status||'')}));
+  }else if(title==='Today · Week-Off'){
+    rows=statusRows(DATA.todayWeekOffs||[]);
+  }else if(title==='Today · On Leave'){
+    rows=statusRows(DATA.todayLeaves||[]);
+  }else if(title==='Today · Attendance'){
+    rows=statusRows(DATA.todayAttendance||[]);
+  }else{
+    rows=[];
+  }
+  $('dayListTitle').textContent=heading+' · Details';
+  $('todayAttendanceFilters').style.display='none';
+  $('dayListContent').innerHTML=rows.length?rows.map(x=>'<div class="day-list-row"><div><strong>'+escapeHTML(x.name||'Employee')+'</strong><small>'+escapeHTML([x.code,x.location,x.designation].filter(Boolean).join(' · '))+'</small></div><span style="text-align:right;max-width:52%;white-space:normal">'+escapeHTML(x.detail||'-')+'</span></div>').join(''):'<div class="empty">No matching records found.</div>';
+  $('dayListModal').classList.add('open');
 }
 
 function fmt(v){
@@ -1245,7 +1361,8 @@ function renderEmployeeDirectory(){
     const officeOptions=offices.filter(g=>String(g.active).toLowerCase()!=='false').map(g=>'<option value="'+Number(g.id)+'">'+escapeHTML(g.name)+'</option>').join('');
     const selectId=`geoOffice_${i}`;
     const permissionControl=offices.length?`<select class="employee-inline-select" id="${selectId}"><option value="">Select Office to Grant</option>${officeOptions}</select> <button class="secondary" type="button" onclick='setEmployeeGeofencePermission(${JSON.stringify(x.code)},document.getElementById("${selectId}").value,true,document.getElementById("${selectId}"))'>Grant</button> <button class="danger" type="button" onclick='revokeAllEmployeeGeofenceAccess(${JSON.stringify(x.code)})'>Revoke All</button>`:`<span class="muted">Add office first</span>`;
-    out+='<tr><td>'+(i+1)+'</td><td>'+escapeHTML(x.code)+'</td><td>'+escapeHTML(x.name)+'</td><td>'+(loc?escapeHTML(loc):'<span class="muted">Not assigned</span>')+'</td><td>'+escapeHTML(x.designation||'-')+'</td><td>'+escapeHTML(x.weekOffDay||'Not Set')+'</td><td>'+statusControl+'</td><td>'+access+'</td><td>'+permissionControl+'</td></tr>';
+    const editButton=`<button class="secondary" type="button" onclick='editEmployeeDetails(${JSON.stringify(x.code)})'>Edit Details</button>`;
+    out+='<tr><td>'+(i+1)+'</td><td>'+escapeHTML(x.code)+'</td><td>'+escapeHTML(x.name)+'</td><td>'+(loc?escapeHTML(loc):'<span class="muted">Not assigned</span>')+'</td><td>'+escapeHTML(x.designation||'-')+'</td><td>'+escapeHTML(x.weekOffDay||'Not Set')+'</td><td>'+statusControl+'</td><td>'+access+'</td><td>'+permissionControl+'<div style="margin-top:6px">'+editButton+'</div></td></tr>';
   });
   el.innerHTML=out+'</tbody>';
 }
@@ -1274,14 +1391,79 @@ function renderTodayAttendancePopup(){
   $('dayListContent').innerHTML=filtered.length?filtered.map(x=>{const punch=String(x.punchType||'').toUpperCase(),color=punch==='IN'?'#13865c':'#b36a12';return '<div class="attendance-punch-row"><div><strong>'+escapeHTML(x.name)+' · '+escapeHTML(x.code)+'</strong><small>'+escapeHTML(x.location||'Location not set')+' · '+escapeHTML(x.source||'Attendance')+'</small></div><div class="attendance-punch-meta"><span style="color:'+color+'">'+escapeHTML(punch==='IN'?'CHECK-IN':punch==='OUT'?'CHECK-OUT':punch)+'</span><small>'+escapeHTML(x.time||'-')+'</small></div></div>';}).join(''):'<div class="empty">No matching attendance records.</div>';
 }
 function clearEmployeeDirectorySearch(){const input=$('employeeDirectorySearch');if(input){input.value='';input.focus();renderEmployeeDirectory();}}
+
+function managerStat(title,value,note,type){
+  const cls=type==='TEAM'?'team':type==='PRESENT'?'present':type==='LEAVE'?'leave':'correction';
+  return '<button type="button" class="manager-stat '+cls+'" onclick="openManagerStat(\''+type+'\')" aria-label="'+escapeHTML(title)+': '+escapeHTML(value)+'; '+escapeHTML(note)+'">'+
+    '<div class="card-label">'+escapeHTML(title)+'</div><div class="card-number">'+escapeHTML(value)+'</div><div class="card-note">'+escapeHTML(note)+' ↗</div></button>';
+}
+function openManagerStat(type){
+  let title='',rows=[];
+  if(type==='TEAM'){
+    title='My Reporting Team';
+    rows=DATA.teamAttendance||[];
+  }else if(type==='PRESENT'){
+    title='Today Present Employees';
+    rows=(DATA.teamAttendance||[]).filter(x=>String(x.inTime||'').trim() && String(x.inTime).trim()!=='-');
+  }else if(type==='LEAVE'){
+    title='Pending Team Leave Requests';
+    rows=(DATA.teamLeaves||[]).filter(x=>isPendingStatus(x.status));
+  }else if(type==='CORRECTION'){
+    title='Pending Team Attendance Corrections';
+    rows=(DATA.teamCorrections||[]).filter(x=>isPendingStatus(x.status));
+  }
+  $('dayListTitle').textContent=title;
+  $('todayAttendanceFilters').style.display='none';
+  $('dayListContent').innerHTML=rows.length?rows.map(x=>{
+    const sub=[x.code||'',x.location||'',x.designation||''].filter(Boolean).join(' · ');
+    const detail=type==='PRESENT'?'IN: '+(x.inTime||'-')+' | OUT: '+(x.outTime||'-'):type==='LEAVE'?(x.type||'Leave')+' · '+(x.from||'')+' to '+(x.to||'')+' · '+(x.status||'') :type==='CORRECTION'?(x.date||'')+' · '+(x.reason||'')+' · '+(x.status||''):'Location: '+(x.location||'-')+' · Weekly Off: '+(x.weekOffDay||'Not Set')+' · IN: '+(x.inTime||'-')+' · OUT: '+(x.outTime||'-');
+    return '<div class="day-list-row"><div><strong>'+escapeHTML(x.name||'Employee')+'</strong><small>'+escapeHTML(sub)+'</small></div><span style="text-align:right;max-width:52%;white-space:normal">'+escapeHTML(detail)+'</span></div>';
+  }).join(''):'<div class="empty">No employees or requests found.</div>';
+  $('dayListModal').classList.add('open');
+}
+
 function closeDayListModal(){$('dayListModal').classList.remove('open');}
+
+async function editEmployeeDetails(employeeCode){
+  const emp=(DATA?.employees||[]).find(x=>String(x.code)===String(employeeCode));
+  if(!emp){toast('Employee record not found.','error');return;}
+  const name=window.prompt('Employee Name:',String(emp.name||''));
+  if(name===null)return;
+  const location=window.prompt('Center / Location:',String(emp.location||''));
+  if(location===null)return;
+  const designation=window.prompt('Designation:',String(emp.designation||''));
+  if(designation===null)return;
+  if(!name.trim()){toast('Employee Name cannot be blank.','error');return;}
+  try{
+    await withLoading('Saving employee details...',async()=>{
+      const updates=[
+        ['Name',name.trim()],
+        ['Location',location.trim()],
+        ['Designation',designation.trim()]
+      ];
+      for(const [field,value] of updates){
+        await call('updateEmployeeMaster',{token:TOKEN,employeeCode,field,value});
+      }
+      emp.name=name.trim();
+      emp.location=location.trim();
+      emp.designation=designation.trim();
+      renderEmployeeDirectory();
+      toast('Employee details updated successfully.');
+    });
+  }catch(e){toast(e.message||'Unable to update employee details.','error');}
+}
 
 async function updateEmployeeField(employeeCode,field,value){
   try{
     loading(true,field==='Active'?'Updating employee status…':'Updating center location…');
     const result=await call('updateEmployeeMaster',{token:TOKEN,employeeCode,field,value});
     const emp=DATA.employees.find(x=>String(x.code)===String(employeeCode));
-    if(emp){if(field==='Active')emp.active=result.value;else emp.location=result.value;}
+    if(emp){
+      if(field==='Active')emp.active=result.value;
+      else if(['Name','Employee Name'].includes(field))emp.name=result.value;
+      else if(['Designation'].includes(field))emp.designation=result.value;
+      else emp.location=result.value;
+    }
     if(field==='Active'){
       DATA.totalEmployees=DATA.employees.filter(x=>String(x.code||'').trim()&&String(x.name||'').trim()&&String(x.active).toUpperCase()==='YES').length;
       toast(value==='YES'?'Employee activated successfully.':'Employee marked inactive. Login access has been disabled.');
@@ -1342,7 +1524,40 @@ function render(){
 
     renderNotificationDropdown();
 
-  }else{
+  }else if(ROLE==='MANAGER'){
+    $('adminGeofenceDashboardPanel').classList.add('hidden');
+    $('todayDayCards').classList.add('hidden');
+    $('notificationWrap').classList.remove('hidden');
+    $('welcome').textContent=(DATA.employeeName||'Manager')+' | Manager ID: '+DATA.employeeCode;
+    $('avatar').textContent=(DATA.employeeName||'M').charAt(0).toUpperCase();
+    const pendingTeamLeaves=(DATA.teamLeaves||[]).filter(x=>isPendingStatus(x.status));
+    const pendingTeamCorrections=(DATA.teamCorrections||[]).filter(x=>isPendingStatus(x.status));
+    $('managerStats').innerHTML=
+      managerStat('Reporting Employees',DATA.totalTeam||0,'View assigned team','TEAM')+
+      managerStat('Today Present',DATA.todayPresent||0,'View present employees','PRESENT')+
+      managerStat('Pending Leaves',pendingTeamLeaves.length,'View leave requests','LEAVE')+
+      managerStat('Pending Corrections',pendingTeamCorrections.length,'View correction requests','CORRECTION');
+    // Use the balance query when available; fall back to the reporting-team
+    // directory so employee identity/location never disappear if balances are empty.
+    const balanceRows=Array.isArray(DATA.teamBalances)?DATA.teamBalances:[];
+    const teamRows=Array.isArray(DATA.team)?DATA.team:[];
+    const teamBalanceByCode=new Map(balanceRows.map(x=>[String(x.code||'').trim(),x]));
+    const visibleTeamBalances=(balanceRows.length?balanceRows:teamRows).map(x=>{
+      const b=teamBalanceByCode.get(String(x.code||'').trim())||x;
+      return {code:x.code||b.code||'-',name:x.name||b.name||'-',location:x.location||b.location||'-',
+        earnedLeave:Number(b.earnedLeave||0),compOff:Number(b.compOff||0)};
+    });
+    table('managerTeamBalances',['Employee ID','Employee','Location','Earned Leave','Comp-Off'],
+      visibleTeamBalances.map(x=>[
+        escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.location||'-'),
+        Number(x.earnedLeave||0).toFixed(2)+' days',Number(x.compOff||0).toFixed(2)+' days'
+      ]));
+    table('managerLeavesTable',['Employee ID','Employee','From','To','Type','Reason','Status','Remarks','Action'],
+      (DATA.teamLeaves||[]).map(x=>[escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.from),escapeHTML(x.to),escapeHTML(x.type),escapeHTML(x.reason),badge(x.status),escapeHTML(x.remarks||'-'),isPendingStatus(x.status)?reviewButtons('LEAVE',x.id):'-']));
+    table('managerCorrectionsTable',['Employee ID','Employee','Date','IN','OUT','Reason','Status','Remarks','Action'],
+      (DATA.teamCorrections||[]).map(x=>[escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.date),escapeHTML(x.inTime||'-'),escapeHTML(x.outTime||'-'),escapeHTML(x.reason),badge(x.status),escapeHTML(x.remarks||'-'),isPendingStatus(x.status)?reviewButtons('CORRECTION',x.id):'-']));
+  }
+  if(ROLE==='EMPLOYEE'||ROLE==='MANAGER'){
     $('adminGeofenceDashboardPanel').classList.add('hidden');
     $('todayDayCards').classList.add('hidden');
     $('notificationWrap').classList.remove('hidden');
@@ -1361,8 +1576,9 @@ function render(){
     $('employeeMonthFilterAttendance').value=monthSelect.value;
     $('employeeMonthFilterWrap').classList.remove('hidden');
 
-    const approved=DATA.corrections.filter(x=>isApprovedStatus(x.status) && employeeSalaryCycleKey(x.dateKey)===monthSelect.value).length;
-    $('correctionLimit').textContent='Approved: '+approved+'/4 | Remaining: '+Math.max(0,4-approved);
+    const approved=DATA.corrections.filter(x=>isApprovedStatus(x.status) && employeeSalaryCycleKey(x.dateKey||x.date)===monthSelect.value).length;
+    const pendingCorrections=DATA.corrections.filter(x=>isPendingStatus(x.status) && employeeSalaryCycleKey(x.dateKey||x.date)===monthSelect.value).length;
+    $('correctionLimit').textContent='Approved: '+approved+'/4 | Pending: '+pendingCorrections+' | Remaining: '+Math.max(0,4-approved);
 
     table('myCorrections',
       ['Date','In Time','Out Time','Reason','Status','Admin Remarks','Action'],
@@ -1394,7 +1610,7 @@ function employeeSalaryCycleKey(dateKey){
   return y+'-'+String(mo).padStart(2,'0');
 }
 function renderEmployeeDashboard(){
-  if(!DATA || ROLE!=='EMPLOYEE') return;
+  if(!DATA || (ROLE!=='EMPLOYEE' && ROLE!=='MANAGER')) return;
   const month=$('employeeMonthFilter').value || DATA.dashboardMonth || '';
   $('employeeMonthFilterAttendance').value=month;
   const rows=(DATA.attendance||[]).filter(x=>employeeSalaryCycleKey(x.dateKey)===month);
@@ -1601,7 +1817,7 @@ async function refresh(showLoader=true){
   const task=async()=>{
     DATA=await call('refresh',{token:TOKEN});
     if(!DATA || typeof DATA!=='object') throw new Error('Invalid dashboard response from HRMS server.');
-    ['attendance','attendanceMonths','leaves','corrections','compoff','employees','months','notifications','todayAttendance','todayWeekOffs','todayLeaves'].forEach(k=>{if(!Array.isArray(DATA[k]))DATA[k]=[];});
+    ['attendance','attendanceMonths','leaves','corrections','compoff','employees','months','notifications','todayAttendance','todayWeekOffs','todayLeaves','team','teamAttendance','teamBalances','teamLeaves','teamCorrections','compoffRequests'].forEach(k=>{if(!Array.isArray(DATA[k]))DATA[k]=[];});
     render();
   };
 
@@ -1657,6 +1873,78 @@ async function submitCorrection(btn){
 
       await refresh(false);
       toast('Correction submitted successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+
+let managerAttendanceReady=false;
+function initManagerAttendanceReport(){
+  if(managerAttendanceReady)return;
+  const today=getIndiaTodayKey(); const [y,m]=today.slice(0,7).split('-').map(Number);
+  const options=[];
+  for(let i=0;i<18;i++){let d=new Date(Date.UTC(y,m-1-i,1));let key=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');options.push('<option value="'+key+'">'+formatMonthDropdown(key)+'</option>');}
+  $('managerAttendanceMonth').innerHTML=options.join('');
+  $('managerAttendanceMonth').value=salaryCycleKeyFromDate(today);
+  $('managerAttendanceEmployee').innerHTML='<option value="ALL">All Reporting Employees</option>'+((DATA.team||[]).map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.code+' | '+e.name)+'</option>').join(''));
+  managerAttendanceReady=true; loadManagerAttendanceReport();
+}
+function salaryCycleKeyFromDate(value){const d=String(value||'').slice(0,10).split('-').map(Number);let y=d[0],m=d[1];if(d[2]>=26){m++;if(m>12){m=1;y++;}}return y+'-'+String(m).padStart(2,'0');}
+async function loadManagerAttendanceReport(){
+  if(ROLE!=='MANAGER')return;
+  const month=$('managerAttendanceMonth').value||salaryCycleKeyFromDate(getIndiaTodayKey());
+  const employeeCode=$('managerAttendanceEmployee').value||'ALL';
+  $('managerAttendanceMeta').textContent='Loading team attendance…';
+  try{
+    const r=await call('managerAttendanceReport',{token:TOKEN,month,employeeCode});
+    const rows=r.rows||[];
+    table('managerAttendanceSummary',['Employee ID','Employee','Location','Designation','Present','Leave Approved','Week Off','Absent','Half Day','Paid Days'],rows.map(x=>[
+      escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.location||'-'),escapeHTML(x.designation||'-'),x.present,x.leaveApproved,x.weekOff,x.absent,x.halfDay,Number(x.paidDays||0).toFixed(1)
+    ]));
+    $('managerAttendanceMeta').textContent='Salary Cycle: '+r.cycleStart+' to '+r.cycleEnd+' · Employees: '+rows.length+' · Total Paid Days: '+Number(r.totals?.paidDays||0).toFixed(1);
+    const daily=$('managerAttendanceDailyPanel');
+    if(employeeCode!=='ALL'){
+      const e=(r.employeeOptions||[]).find(x=>x.code===employeeCode);
+      $('managerAttendanceDailyTitle').textContent='Daily Attendance · '+(e?e.code+' | '+e.name:employeeCode);
+      table('managerAttendanceDaily',['Date','First In','Last Out','Working Hours','Status'],(r.dailyDetails||[]).map(x=>[escapeHTML(x.date),escapeHTML(x.inTime||'-'),escapeHTML(x.outTime||'-'),Number(x.hours||0).toFixed(2),badge(x.status)]));
+      daily.style.display='block';
+    }else{daily.style.display='none';$('managerAttendanceDaily').innerHTML='';}
+  }catch(e){$('managerAttendanceMeta').textContent='Unable to load attendance: '+e.message;toast(e.message,'error');}
+}
+
+async function loadManagerManagement(){
+  try{
+    const data=await call('managerManagement',{token:TOKEN});
+    const managers=data.managers||[],employees=data.employees||[];
+    const managerOptions='<option value="">-- No Manager --</option>'+managers.map(m=>'<option value="'+escapeHTML(m.code)+'">'+escapeHTML(m.name)+' ('+escapeHTML(m.code)+')</option>').join('');
+    $('managerEmployeeSelect').innerHTML=employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.name)+' ('+escapeHTML(e.code)+')</option>').join('');
+    $('managerRoleEmployee').innerHTML=employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.name)+' ('+escapeHTML(e.code)+')</option>').join('');
+    $('reportingManagerSelect').innerHTML=managerOptions;
+    table('managerAdminTable',['Employee ID','Employee','Location','Designation','Role','Reporting Manager'],employees.map(e=>[
+      escapeHTML(e.code),escapeHTML(e.name),escapeHTML(e.location||'-'),escapeHTML(e.designation||'-'),
+      escapeHTML(e.role||'EMPLOYEE'),escapeHTML(e.managerName?e.managerName+' ('+e.managerCode+')':'Not Assigned')
+    ]));
+  }catch(e){toast(e.message,'error');}
+}
+async function saveManagerRole(){
+  const employeeCode=$('managerRoleEmployee').value,makeManager=$('managerRoleValue').value==='YES';
+  if(!employeeCode){toast('Select an employee.','error');return;}
+  if(!confirm((makeManager?'Enable Manager role for ':'Remove Manager role from ')+employeeCode+'?'))return;
+  try{
+    await withLoading('Updating Manager role...',async()=>{
+      await call('managerSetRole',{token:TOKEN,employeeCode,makeManager});
+      await loadManagerManagement();
+      toast('Manager role updated successfully.');
+    });
+  }catch(e){toast(e.message,'error');}
+}
+async function saveManagerAssignment(){
+  const employeeCode=$('managerEmployeeSelect').value,managerEmployeeCode=$('reportingManagerSelect').value;
+  if(!employeeCode){toast('Select an employee.','error');return;}
+  try{
+    await withLoading('Saving reporting manager...',async()=>{
+      await call('managerAssign',{token:TOKEN,employeeCode,managerEmployeeCode});
+      await loadManagerManagement();
+      toast(managerEmployeeCode?'Reporting manager assigned.':'Reporting manager removed.');
     });
   }catch(e){toast(e.message,'error');}
 }
@@ -1924,8 +2212,23 @@ async function loadSalaryAdmin(){
     sel.innerHTML='<option value="">Select employee</option>'+SALARY_DATA.employees.map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.code+' | '+e.name)+(e.configured?'':' (Structure missing)')+'</option>').join('');
     if(old)sel.value=old;
     $('payMonth').innerHTML=SALARY_DATA.months.map(m=>'<option value="'+escapeHTML(m)+'">'+escapeHTML(formatMonthDropdown(m))+'</option>').join('');
-    renderPayrollEmployeeList(); await loadSalarySlips();
+    renderPayrollEmployeeList(); renderSalaryPermissionTable(); await loadSalarySlips();
   }catch(e){toast(e.message,'error');}
+}
+function renderSalaryPermissionTable(){
+  if(!SALARY_DATA?.employees)return;
+  table('salaryPermissionTable',['Employee ID','Employee','Location','Salary Slip Access','Action'],SALARY_DATA.employees.map(e=>[
+    escapeHTML(e.code),escapeHTML(e.name),escapeHTML(e.location||'-'),
+    e.can_view_salary===false?'<span class="badge badge-danger">Disabled</span>':'<span class="badge badge-success">Enabled</span>',
+    '<button class="secondary" type="button" onclick="setSalarySlipAccess(\''+escapeHTML(e.code)+'\','+(e.can_view_salary===false?'true':'false')+',this)">'+(e.can_view_salary===false?'Enable':'Disable')+'</button>'
+  ]));
+}
+async function setSalarySlipAccess(code,canView,btn){
+  try{await withLoading('Updating salary slip access...',async()=>{
+    await call('salaryPermissionUpdate',{token:TOKEN,employeeCode:code,canView});
+    const employee=SALARY_DATA.employees.find(e=>e.code===code);if(employee)employee.can_view_salary=canView;
+    renderSalaryPermissionTable();toast('Salary Slip access updated.');
+  });}catch(e){toast(e.message,'error');}
 }
 function renderPayrollEmployeeList(){
   const q=($('paySearch').value||'').toLowerCase();
@@ -2168,7 +2471,8 @@ window.addEventListener('load',async()=>{
 
   $('loginPage').classList.add('hidden');
   $('appPage').classList.remove('hidden');
-  $('employeeNav').classList.toggle('hidden',ROLE==='ADMIN');
+  $('employeeNav').classList.toggle('hidden',!(ROLE==='EMPLOYEE'||ROLE==='MANAGER'));
+  $('managerNav').classList.toggle('hidden',ROLE!=='MANAGER');
   $('adminNav').classList.toggle('hidden',ROLE!=='ADMIN');
 
   try{
