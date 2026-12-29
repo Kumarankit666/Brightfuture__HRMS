@@ -326,6 +326,13 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
     .attendance-punch-meta small{font-weight:500}
     @media(max-width:760px){.employee-directory-filters{min-width:100%;width:100%;display:grid;grid-template-columns:1fr}.directory-filter-field{min-width:0}.directory-search-wrap{min-width:0}}
 
+
+    /* Login page footer */
+    .login-page{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+    .login-footer{width:100%;max-width:560px;text-align:center;color:#778198;font-size:11px;line-height:1.8;padding:0 10px}
+    .login-footer a{color:var(--primary);font-weight:700;text-decoration:none}
+    .login-footer a:hover{text-decoration:underline}
+    @media(max-width:520px){.login-page{padding:18px 14px}.login-card{padding:25px}.login-footer{font-size:10px}}
 </style>
 </head>
 
@@ -420,6 +427,11 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
       <button class="primary login-submit" onclick="resetPassword(this)">Reset Password</button>
       <button class="link" onclick="showLogin()">Back to Login</button>
     </div>
+  </div>
+  <div class="login-footer">
+    © <span id="loginFooterYear">2026</span> Bright Future. All Rights Reserved.
+    <span aria-hidden="true"> | </span>
+    Developed &amp; Managed by <a href="https://kumarankit.in" target="_blank" rel="noopener noreferrer">Ankit Kumar</a>
   </div>
 </div>
 
@@ -2463,6 +2475,8 @@ setInterval(()=>{if(TOKEN)refreshNotifications();},3000);
 window.addEventListener('focus',()=>{if(TOKEN)refreshNotifications();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TOKEN)refreshNotifications();});
 window.addEventListener('load',async()=>{
+  const yearEl=document.getElementById('loginFooterYear');
+  if(yearEl)yearEl.textContent=new Date().getFullYear();
   const saved=sessionStorage.getItem('HRMS_TOKEN');
   if(!saved)return;
 
