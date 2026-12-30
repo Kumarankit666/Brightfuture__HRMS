@@ -500,7 +500,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
     <div id="section-dashboard" class="section active">
       <div id="employeeMonthFilterWrap" class="panel hidden" style="padding:14px 18px;margin-bottom:15px">
         <label for="employeeMonthFilter" style="margin:0 0 8px">Salary Cycle Month</label>
-        <select id="employeeMonthFilter" onchange="renderEmployeeDashboard()"></select>
+        <select id="employeeMonthFilter" onchange="loadEmployeeAttendanceCycle(this.value)"></select>
       </div>
       <div class="cards" id="stats"></div>
       <div id="todayDayCards" class="cards hidden"></div>
@@ -534,7 +534,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
       </div>
       <div class="panel">
         <label for="employeeMonthFilterAttendance" style="margin:0 0 8px">Salary Cycle Month</label>
-        <select id="employeeMonthFilterAttendance" onchange="setEmployeeMonthFilter(this.value)"></select>
+        <select id="employeeMonthFilterAttendance" onchange="loadEmployeeAttendanceCycle(this.value)"></select>
       </div>
       <div class="panel">
         <div class="panel-head"><h3>My Attendance History</h3></div>
@@ -733,6 +733,7 @@ aside{background:linear-gradient(180deg,#102b59,#173f78)}
         <div class="panel-head">
           <h3>Employee Directory</h3>
           <div class="employee-directory-filters">
+            <button class="secondary" type="button" onclick="exportEmployeeDirectory()">Export All Employees</button>
             <div class="directory-filter-field">
               <label for="employeeLocationFilter">Center Location</label>
               <select id="employeeLocationFilter" onchange="renderEmployeeDirectory()">
@@ -1350,6 +1351,22 @@ function renderGeofenceOfficeTable(){
   table('dashboardGeofenceOfficeTable',headers,rows);
 }
 
+function exportEmployeeDirectory(){
+  const employees=[...(DATA?.employees||[])].filter(x=>String(x.code||'').trim()&&String(x.name||'').trim())
+    .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+  if(!employees.length){toast('No employee data available to export.','error');return;}
+  const headers=['Employee ID','Employee Name','Center Location','Designation','Status','Assigned Manager ID','Assigned Manager Name','Weekly Off'];
+  const lines=[headers,...employees.map(x=>[
+    x.code,x.name,x.location||'',x.designation||'',String(x.active||'NO').toUpperCase()==='YES'?'Active':'Inactive',
+    x.managerCode||'',x.managerName||'Not Assigned',x.weekOffDay||'Not Set'
+  ])];
+  const csv='\uFEFF'+lines.map(row=>row.map(value=>'"'+String(value??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+  link.href=url;link.download='Bright_Future_Employee_Directory_With_Manager_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+  toast(employees.length+' employee record(s) exported successfully.');
+}
+
 function renderEmployeeDirectory(){
   const el=$('employeeTable');
   const allEmployees=[...(DATA?.employees||[])].filter(x=>String(x.code||'').trim()&&String(x.name||'').trim()).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
@@ -1610,6 +1627,18 @@ function render(){
 
 
 
+async function loadEmployeeAttendanceCycle(month){
+  if(!month || !DATA)return;
+  $('employeeMonthFilter').value=month;
+  $('employeeMonthFilterAttendance').value=month;
+  try{
+    const result=await call('employeeAttendanceCycle',{token:TOKEN,month});
+    DATA.attendance=Array.isArray(result.attendance)?result.attendance:[];
+    DATA.dashboardMonth=month;
+    renderEmployeeDashboard();
+  }catch(e){toast('Unable to load selected salary cycle: '+e.message,'error');}
+}
+
 function setEmployeeMonthFilter(month){
   $('employeeMonthFilter').value=month;
   $('employeeMonthFilterAttendance').value=month;
@@ -1700,7 +1729,7 @@ async function loadEmployeeAttendanceReport(){
     ATTENDANCE_REPORT=result;
     const locationSelect=$('attendanceLocation'),monthSelect=$('attendanceMonth'),employeeSelect=$('attendanceEmployee');
     if(!locationSelect.dataset.ready){locationSelect.innerHTML='<option value="ALL">All Locations</option>'+(Array.isArray(result?.locations)?result.locations:[]).map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join('');locationSelect.dataset.ready='1';}
-    if(!monthSelect.dataset.ready){monthSelect.innerHTML=(Array.isArray(result?.months)?result.months:[]).map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(formatMonthDropdown(x))+'</option>').join('');monthSelect.dataset.ready='1';}
+    {const monthValues=Array.isArray(result?.months)?result.months:[];const current=monthSelect.value;monthSelect.innerHTML=monthValues.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(formatMonthDropdown(x))+'</option>').join('');if(monthValues.includes(current))monthSelect.value=current;else if(result.selectedMonth)monthSelect.value=result.selectedMonth;}
     const opts=Array.isArray(result?.employeeOptions)?result.employeeOptions:[];
     if(!employeeSelect.dataset.ready||employeeSelect.options.length!==opts.length+1){employeeSelect.innerHTML='<option value="ALL">All Employees</option>'+opts.map(x=>'<option value="'+escapeHTML(x.code)+'">'+escapeHTML(x.code+' | '+x.name)+'</option>').join('');employeeSelect.dataset.ready='1';}
     const updateEmployee=$('attendanceUpdateEmployee');
@@ -1892,22 +1921,22 @@ async function submitCorrection(btn){
 let managerAttendanceReady=false;
 function initManagerAttendanceReport(){
   if(managerAttendanceReady)return;
-  const today=getIndiaTodayKey(); const [y,m]=today.slice(0,7).split('-').map(Number);
-  const options=[];
-  for(let i=0;i<18;i++){let d=new Date(Date.UTC(y,m-1-i,1));let key=d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0');options.push('<option value="'+key+'">'+formatMonthDropdown(key)+'</option>');}
-  $('managerAttendanceMonth').innerHTML=options.join('');
-  $('managerAttendanceMonth').value=salaryCycleKeyFromDate(today);
+  $('managerAttendanceMonth').innerHTML='<option value="">Loading available cycles…</option>';
   $('managerAttendanceEmployee').innerHTML='<option value="ALL">All Reporting Employees</option>'+((DATA.team||[]).map(e=>'<option value="'+escapeHTML(e.code)+'">'+escapeHTML(e.code+' | '+e.name)+'</option>').join(''));
   managerAttendanceReady=true; loadManagerAttendanceReport();
 }
 function salaryCycleKeyFromDate(value){const d=String(value||'').slice(0,10).split('-').map(Number);let y=d[0],m=d[1];if(d[2]>=26){m++;if(m>12){m=1;y++;}}return y+'-'+String(m).padStart(2,'0');}
 async function loadManagerAttendanceReport(){
   if(ROLE!=='MANAGER')return;
-  const month=$('managerAttendanceMonth').value||salaryCycleKeyFromDate(getIndiaTodayKey());
+  const month=$('managerAttendanceMonth').value||DATA.dashboardMonth||salaryCycleKeyFromDate(getIndiaTodayKey());
   const employeeCode=$('managerAttendanceEmployee').value||'ALL';
   $('managerAttendanceMeta').textContent='Loading team attendance…';
   try{
     const r=await call('managerAttendanceReport',{token:TOKEN,month,employeeCode});
+    const monthSelect=$('managerAttendanceMonth');
+    const available=Array.isArray(r.months)?r.months:[];
+    if(available.length){const wanted=available.includes(month)?month:available[0];monthSelect.innerHTML=available.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(formatMonthDropdown(x))+'</option>').join('');monthSelect.value=wanted;if(wanted!==month){return loadManagerAttendanceReport();}}
+    else{monthSelect.innerHTML='<option value="">No uploaded attendance cycles</option>';monthSelect.value='';}
     const rows=r.rows||[];
     table('managerAttendanceSummary',['Employee ID','Employee','Location','Designation','Present','Leave Approved','Week Off','Absent','Half Day','Paid Days'],rows.map(x=>[
       escapeHTML(x.code),escapeHTML(x.name),escapeHTML(x.location||'-'),escapeHTML(x.designation||'-'),x.present,x.leaveApproved,x.weekOff,x.absent,x.halfDay,Number(x.paidDays||0).toFixed(1)

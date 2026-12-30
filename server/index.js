@@ -242,8 +242,11 @@ async function calculatePaidDays(employeeCode, month, options = {}) {
     WHERE employee_code=$1 AND attendance_date BETWEEN $2::date AND $3::date`, [employeeCode, start, end]);
   const sourceDates = new Set(dumpRows.rows.map(x => dateOnly(x.attendance_date)));
   const attendance = new Map();
+  // Attendance Dump is the authoritative source. Punches without a matching
+  // employee/date row in the dump must not create Present or Half Day records.
   for (const row of punches) {
     const day = dateOnly(row.d);
+    if (!sourceDates.has(day)) continue;
     const hours = num(row.hours, 0);
     attendance.set(day, { hours, inTime: row.check_in, outTime: row.check_out, punchEvents: row.punch_events || [] });
   }
@@ -446,12 +449,15 @@ async function processAutomaticLeaveAndCompOff() {
 async function getDashboard(user) {
   const employeesResult = await q(`
     SELECT e.employee_code AS code, e.employee_name AS name, e.location, e.designation,
+      r.manager_employee_code AS "managerCode", me.employee_name AS "managerName",
       COALESCE(w.week_off_day,'Not Set') AS "weekOffDay",
       COALESCE(f.is_frozen,false) AS "attendanceFrozen",
       CASE WHEN e.active THEN 'YES' ELSE 'NO' END AS active
     FROM employees e
     LEFT JOIN LATERAL (SELECT week_off_day FROM weekoff_master wm WHERE wm.employee_code=e.employee_code AND wm.active=true AND wm.effective_from <= (NOW() AT TIME ZONE 'Asia/Kolkata')::date ORDER BY wm.effective_from DESC,wm.id DESC LIMIT 1) w ON true
     LEFT JOIN attendance_freezes f ON f.employee_code=e.employee_code
+    LEFT JOIN employee_reporting r ON r.employee_code=e.employee_code
+    LEFT JOIN employees me ON me.employee_code=r.manager_employee_code
     ORDER BY e.employee_name`);
   const employees = employeesResult.rows.map(e => ({ ...e, configured: false }));
   const leaveResult = await q(`
@@ -513,30 +519,37 @@ async function getDashboard(user) {
         )
       ORDER BY e.employee_name`, [todayDate]);
 
-    // Include every punch made today (including employees who have only checked in).
-    // A person with multiple IN/OUT cycles appears once per punch in the popup,
-    // while the dashboard count is based on distinct employees.
+    // Today Attendance is counted only from today's uploaded Attendance Dump.
+    // If today's dump has not been uploaded, this list and its count stay empty/zero.
+    // Punches are joined only to enrich the dump row with available IN/OUT times.
     const todayAttendanceResult = await q(`
       SELECT
-        ap.id,
-        ap.employee_code AS code,
+        d.employee_code AS code,
         e.employee_name AS name,
         e.location,
-        ap.punch_type AS "punchType",
-        to_char(ap.punched_at AT TIME ZONE 'Asia/Kolkata','HH12:MI:SS AM') AS time,
+        COALESCE(last_punch.punch_type, 'NO PUNCH') AS "punchType",
+        COALESCE(to_char(last_punch.punched_at AT TIME ZONE 'Asia/Kolkata','HH12:MI:SS AM'), '-') AS time,
         CASE
-          WHEN ap.validation_status='ADMIN_CORRECTION' THEN 'Admin Correction'
-          WHEN ap.geofence_location_id IS NOT NULL THEN 'Geofence'
-          ELSE 'Manual / Admin Attendance'
+          WHEN last_punch.validation_status='ADMIN_CORRECTION' THEN 'Admin Correction'
+          WHEN last_punch.geofence_location_id IS NOT NULL THEN 'Geofence'
+          WHEN last_punch.id IS NOT NULL THEN 'Manual / Admin Attendance'
+          ELSE 'Attendance Dump'
         END AS source,
-        ap.punched_at AS "punchedAt"
-      FROM attendance_punches ap
-      JOIN employees e USING(employee_code)
-      WHERE e.active=true
-        AND (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date=$1::date
-      ORDER BY ap.punched_at DESC, ap.id DESC`, [todayDate]);
+        last_punch.punched_at AS "punchedAt"
+      FROM attendance_dump_days d
+      JOIN employees e ON e.employee_code=d.employee_code AND e.active=true
+      LEFT JOIN LATERAL (
+        SELECT ap.id,ap.punch_type,ap.punched_at,ap.validation_status,ap.geofence_location_id
+        FROM attendance_punches ap
+        WHERE ap.employee_code=d.employee_code
+          AND (ap.punched_at AT TIME ZONE 'Asia/Kolkata')::date=d.attendance_date
+        ORDER BY ap.punched_at DESC,ap.id DESC LIMIT 1
+      ) last_punch ON true
+      WHERE d.attendance_date=$1::date
+      ORDER BY last_punch.punched_at DESC NULLS LAST,e.employee_name`, [todayDate]);
     const todayAttendance = todayAttendanceResult.rows;
-    const todayAttendanceEmployees = new Set(todayAttendance.map(x => x.code)).size;
+    const todayAttendanceEmployees = todayAttendance.length;
+
 
     const geofences = await q(`
       SELECT id,location_name AS name,latitude,longitude,radius_meters AS "radiusM",active
@@ -659,7 +672,9 @@ async function getDashboard(user) {
   const code = user.employeeCode;
   const emp = employees.find(e => e.code === code) || {};
   const todayIndia = indiaToday();
-  const month = todayIndia.slice(0, 7);
+  const availableCyclesResult = await q(`SELECT DISTINCT to_char(CASE WHEN EXTRACT(DAY FROM attendance_date)>=26 THEN (date_trunc('month',attendance_date)+interval '1 month')::date ELSE date_trunc('month',attendance_date)::date END,'YYYY-MM') AS month FROM attendance_dump_days WHERE employee_code=$1 ORDER BY month DESC`, [code]);
+  const attendanceMonths = availableCyclesResult.rows.map(x=>x.month);
+  const month = attendanceMonths[0] || salaryCycleKeyForDate(todayIndia);
   const todayPunch = await q(`
     SELECT punch_type FROM attendance_punches
     WHERE employee_code=$1
@@ -776,7 +791,7 @@ async function getDashboard(user) {
     location: emp.location || '', designation: emp.designation || '',
     weekOffDay: emp.weekOffDay || 'Not Set', attendanceFrozen: Boolean(emp.attendanceFrozen),
     todayDate: todayIndia,
-    attendance: attendanceRows, attendanceMonths: [month], dashboardMonth: month,
+    attendance: attendanceRows, attendanceMonths, dashboardMonth: month,
     todayPunchState,
     leaves: leaveResult.rows.filter(x => x.code === code),
     corrections: correctionResult.rows.filter(x => x.code === code),
@@ -943,7 +958,8 @@ app.post('/api', async (req, res) => {
           halfDay:calc.half,paidDays:calc.paidDays});
         if(employeeCode!=='ALL') dailyDetails.push(...calc.daily.map(d=>({...d,code:emp.code,name:emp.name})));
       }
-      return res.json(ok({selectedMonth:month,selectedEmployee:employeeCode,cycleStart:cycle.start,cycleEnd:cycle.end,
+      const managerMonths = await q(`SELECT DISTINCT to_char(CASE WHEN EXTRACT(DAY FROM d.attendance_date)>=26 THEN (date_trunc('month',d.attendance_date)+interval '1 month')::date ELSE date_trunc('month',d.attendance_date)::date END,'YYYY-MM') AS month FROM attendance_dump_days d JOIN employee_reporting r ON r.employee_code=d.employee_code WHERE r.manager_employee_code=$1 AND ($2='ALL' OR d.employee_code=$2) ORDER BY month DESC`,[user.employeeCode,employeeCode]);
+      return res.json(ok({selectedMonth:month,selectedEmployee:employeeCode,months:managerMonths.rows.map(x=>x.month),cycleStart:cycle.start,cycleEnd:cycle.end,
         employeeOptions:team.rows,rows,dailyDetails,totals:rows.reduce((a,x)=>({paidDays:a.paidDays+x.paidDays}),{paidDays:0})}));
     }
 
@@ -1992,6 +2008,16 @@ app.post('/api', async (req, res) => {
       return res.json(ok({filename:`Salary_Slip_${row.employee_code}_${row.salary_month}.pdf`,base64:pdf.toString('base64')}));
     }
 
+    if (action === 'employeeAttendanceCycle') {
+      if (isAdmin(user) || !user.employeeCode) return fail(res,403,'Employee access required');
+      const month=clean(p.month);
+      if(!/^\d{4}-\d{2}$/.test(month)) return fail(res,400,'Select a valid salary cycle month.');
+      const cycle=monthRange(month);
+      const paid=await calculatePaidDays(user.employeeCode,month,{tillDate:true});
+      const attendance=paid.daily.slice().reverse().map(d=>({date:d.date,dateKey:d.date,inTime:d.inTime,outTime:d.outTime,hours:Number(num(d.hours).toFixed(2)),punchEvents:d.punchEvents||[],status:d.status,paid:d.paid,isApprovedLeave:Boolean(d.isApprovedLeave),compOffGenerated:false}));
+      return res.json(ok({month,attendance}));
+    }
+
     if (action === 'employeeAttendanceReport') {
       requireAdmin(user);
       const month = clean(p.month) || indiaToday().slice(0, 7);
@@ -2019,7 +2045,7 @@ app.post('/api', async (req, res) => {
           const punches=await getPunchDays(e.code,start,end);
           const dump=await q(`SELECT attendance_date FROM attendance_dump_days WHERE employee_code=$1 AND attendance_date BETWEEN $2::date AND $3::date`,[e.code,start,end]);
           const sourceDates=new Set(dump.rows.map(x=>dateOnly(x.attendance_date)));
-          const punchMap=new Map(punches.map(x=>[dateOnly(x.d),{hours:num(x.hours),inTime:x.check_in,outTime:x.check_out,punchEvents:x.punch_events||[]} ]));
+          const punchMap=new Map(punches.filter(x=>sourceDates.has(dateOnly(x.d))).map(x=>[dateOnly(x.d),{hours:num(x.hours),inTime:x.check_in,outTime:x.check_out,punchEvents:x.punch_events||[]} ]));
           const leaves=await q(`SELECT from_date,to_date,leave_type FROM leave_requests WHERE employee_code=$1 AND status ILIKE 'approved' AND to_date >= $2::date AND from_date <= $3::date`,[e.code,start,end]);
           const weekoffs=await q(`SELECT week_off_day,effective_from FROM weekoff_master WHERE employee_code=$1 AND active=true AND effective_from <= $2::date ORDER BY effective_from`,[e.code,end]);
           const comp=await q(`SELECT COALESCE(SUM(credit),0) AS credit FROM compoff_ledger WHERE employee_code=$1 AND week_end BETWEEN $2::date AND $3::date`,[e.code,start,end]);
@@ -2054,9 +2080,9 @@ app.post('/api', async (req, res) => {
       }
       const totalPaid=rows.reduce((sum,x)=>sum+x.paidDays,0);
       const locations=await q(`SELECT DISTINCT location FROM employees WHERE active=true AND location IS NOT NULL ORDER BY location`);
-      const months=await q(`SELECT DISTINCT to_char((punched_at AT TIME ZONE 'Asia/Kolkata'),'YYYY-MM') AS month FROM attendance_punches ORDER BY month DESC`);
+      const months=await q(`SELECT DISTINCT to_char(CASE WHEN EXTRACT(DAY FROM attendance_date)>=26 THEN (date_trunc('month',attendance_date)+interval '1 month')::date ELSE date_trunc('month',attendance_date)::date END,'YYYY-MM') AS month FROM attendance_dump_days ORDER BY month DESC`);
       const allEmployees=await q(`SELECT employee_code AS code,employee_name AS name FROM employees WHERE active=true ORDER BY employee_name`);
-      return res.json(ok({rows,totals:{paidDays:Number(totalPaid.toFixed(1))},locations:locations.rows.map(x=>x.location),months:[...new Set([month,...months.rows.map(x=>x.month)])],employeeOptions:allEmployees.rows,selectedLocation:location,selectedMonth:month,selectedEmployee,cycleStart:start,cycleEnd:end,rangeMode,selectedFromDate:rangeMode?start:'',selectedToDate:rangeMode?end:'',dailyDetails:selectedEmployee!=='ALL'?selectedDaily:[]}));
+      return res.json(ok({rows,totals:{paidDays:Number(totalPaid.toFixed(1))},locations:locations.rows.map(x=>x.location),months:months.rows.map(x=>x.month),employeeOptions:allEmployees.rows,selectedLocation:location,selectedMonth:month,selectedEmployee,cycleStart:start,cycleEnd:end,rangeMode,selectedFromDate:rangeMode?start:'',selectedToDate:rangeMode?end:'',dailyDetails:selectedEmployee!=='ALL'?selectedDaily:[]}));
     }
 
     if (action === 'changePassword') {
